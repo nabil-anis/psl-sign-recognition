@@ -1,0 +1,109 @@
+// Preprocessing that reproduces the Python evaluation pipeline exactly.
+//
+//  Teachable Machine : PIL Image.resize((224,224))  -> bicubic, antialiased, 8-bit
+//                      then (x / 127.5) - 1
+//  Custom MobileNetV2: tf.keras image_dataset_from_directory -> tf.image.resize bilinear
+//                      (half-pixel centres, no antialias); the model's own
+//                      TFOpLambda layers did (x / 127.5) - 1, which we do here.
+//
+// Both return a [1, 224, 224, 3] float32 tensor. `source` is anything tf.browser.fromPixels
+// accepts, or an ImageData.
+
+(function (global) {
+  const SIZE = 224;
+  const PREC = 22;                       // Pillow's PRECISION_BITS for 8-bit images
+  const ONE = 2 ** PREC, HALF = 2 ** (PREC - 1);
+
+  function bicubic(x) {                  // Pillow bicubic, a = -0.5
+    const a = -0.5;
+    x = Math.abs(x);
+    if (x < 1) return ((a + 2) * x - (a + 3)) * x * x + 1;
+    if (x < 2) return (((x - 5) * x + 8) * x - 4) * a;
+    return 0;
+  }
+
+  function coeffs(inSize, outSize) {
+    const scale = inSize / outSize;
+    const filterscale = Math.max(scale, 1);
+    const support = 2 * filterscale;
+    const bounds = new Int32Array(outSize * 2);
+    const ksize = Math.ceil(support) * 2 + 1;
+    const kk = new Float64Array(outSize * ksize);
+    for (let xx = 0; xx < outSize; xx++) {
+      const center = (xx + 0.5) * scale;
+      const ss = 1 / filterscale;
+      let xmin = Math.trunc(center - support + 0.5); if (xmin < 0) xmin = 0;
+      let xmax = Math.trunc(center + support + 0.5); if (xmax > inSize) xmax = inSize;
+      xmax -= xmin;
+      let ww = 0;
+      const k = new Float64Array(xmax);
+      for (let x = 0; x < xmax; x++) { const w = bicubic((x + xmin - center + 0.5) * ss); k[x] = w; ww += w; }
+      for (let x = 0; x < xmax; x++) {
+        const v = ww !== 0 ? k[x] / ww : k[x];
+        kk[xx * ksize + x] = v < 0 ? Math.trunc(-0.5 + v * ONE) : Math.trunc(0.5 + v * ONE);
+      }
+      bounds[xx * 2] = xmin; bounds[xx * 2 + 1] = xmax;
+    }
+    return { bounds, kk, ksize };
+  }
+
+  const clip8 = (v) => { v = Math.floor(v / ONE); return v < 0 ? 0 : v > 255 ? 255 : v; };
+
+  // RGBA ImageData -> Uint8 RGB, w x h, exactly like Pillow's Image.resize(BICUBIC)
+  function pilResize(data, inW, inH, outW, outH) {
+    const H = coeffs(inW, outW), V = coeffs(inH, outH);
+    const tmp = new Uint8Array(outW * inH * 3);
+    for (let y = 0; y < inH; y++) {
+      for (let xx = 0; xx < outW; xx++) {
+        const xmin = H.bounds[xx * 2], xmax = H.bounds[xx * 2 + 1], o = xx * H.ksize;
+        let r = HALF, g = HALF, b = HALF;
+        for (let x = 0; x < xmax; x++) {
+          const k = H.kk[o + x], p = ((y * inW) + x + xmin) * 4;
+          r += data[p] * k; g += data[p + 1] * k; b += data[p + 2] * k;
+        }
+        const q = (y * outW + xx) * 3;
+        tmp[q] = clip8(r); tmp[q + 1] = clip8(g); tmp[q + 2] = clip8(b);
+      }
+    }
+    const out = new Uint8Array(outW * outH * 3);
+    for (let yy = 0; yy < outH; yy++) {
+      const ymin = V.bounds[yy * 2], ymax = V.bounds[yy * 2 + 1], o = yy * V.ksize;
+      for (let xx = 0; xx < outW; xx++) {
+        let r = HALF, g = HALF, b = HALF;
+        for (let y = 0; y < ymax; y++) {
+          const k = V.kk[o + y], p = ((y + ymin) * outW + xx) * 3;
+          r += tmp[p] * k; g += tmp[p + 1] * k; b += tmp[p + 2] * k;
+        }
+        const q = (yy * outW + xx) * 3;
+        out[q] = clip8(r); out[q + 1] = clip8(g); out[q + 2] = clip8(b);
+      }
+    }
+    return out;
+  }
+
+  const scratch = document.createElement('canvas');
+  const sctx = scratch.getContext('2d', { willReadFrequently: true });
+
+  // Draws `source` (optionally a crop of it) at native resolution and returns its ImageData.
+  function pixels(source, crop) {
+    const sw = crop ? crop.w : (source.naturalWidth || source.videoWidth || source.width);
+    const sh = crop ? crop.h : (source.naturalHeight || source.videoHeight || source.height);
+    scratch.width = sw; scratch.height = sh;
+    if (crop) sctx.drawImage(source, crop.x, crop.y, crop.w, crop.h, 0, 0, sw, sh);
+    else sctx.drawImage(source, 0, 0);
+    return sctx.getImageData(0, 0, sw, sh);
+  }
+
+  function forTeachableMachine(img) {     // img: ImageData
+    const rgb = pilResize(img.data, img.width, img.height, SIZE, SIZE);
+    return tf.tidy(() => tf.tensor3d(rgb, [SIZE, SIZE, 3], 'int32').toFloat().div(127.5).sub(1).expandDims(0));
+  }
+
+  function forMobileNetV2(img) {          // img: ImageData
+    return tf.tidy(() => tf.image
+      .resizeBilinear(tf.browser.fromPixels(img).toFloat(), [SIZE, SIZE], false, true)
+      .div(127.5).sub(1).expandDims(0));
+  }
+
+  global.PSLPre = { pixels, pilResize, forTeachableMachine, forMobileNetV2, SIZE };
+})(window);

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!--
+  One-time converter: Keras (.h5 / tf_keras .keras) -> TensorFlow.js layers format.
+  Run with:  powershell -ExecutionPolicy Bypass -File website\serve.ps1 -Convert
+  then open  http://localhost:8765/tools/convert.html
+  Writes website/models/{tm,mobilenetv2}/model.json + weights, then re-scores the
+  124 group-split test images with the converted models so you can compare
+  against Results/Final_Verified_Comparison/final_test_predictions.csv.
+-->
+<meta charset="utf-8">
+<title>PSL model converter</title>
+<style>
+  body { font: 13px/1.5 ui-monospace, Consolas, monospace; background: #faf9f5; color: #1f1e1d; padding: 24px; }
+  pre { white-space: pre-wrap; }
+  button { font: inherit; padding: 6px 14px; margin-right: 8px; }
+</style>
+<button id="go">Convert + verify</button><button id="verify">Verify only</button>
+<pre id="out"></pre>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="../js/preprocess.js"></script>
+<script type="module">
+import h5wasm from "https://cdn.jsdelivr.net/npm/h5wasm@0.7.8/dist/esm/hdf5_hl.js";
+
+const CLASSES = ['Alif','Bay','Chay','Daal','Dal','Pay','Ray','Seen','Taay','Zay'];
+const out = document.getElementById('out');
+const log = (s) => { out.textContent += s + '\n'; console.log(s); };
+const { FS } = await h5wasm.ready;
+window.RESULT = null;
+
+// ---------- helpers ----------
+function clean(obj) {           // drop Keras-3/tf_keras-only keys tfjs does not know
+  if (Array.isArray(obj)) return obj.map(clean);
+  if (obj && typeof obj === 'object') {
+    const o = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (k === 'module' || k === 'registered_name' || k === 'build_config' || k === 'optional') continue;
+      o[k] = clean(v);
+    }
+    return o;
+  }
+  return obj;
+}
+function snake(cls) {           // tf_keras naming.to_snake_case
+  let s = cls.replace(/(.)([A-Z][a-z]+)/g, '$1_$2').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+  return s;
+}
+async function put(path, body) {
+  const r = await fetch('/__save/' + path, { method: 'PUT', body });
+  if (!r.ok) throw new Error('save failed ' + path + ' ' + r.status);
+}
+async function saveModel(model, dir) {
+  await model.save(tf.io.withSaveHandler(async (art) => {
+    const bin = 'weights.bin';
+    const json = {
+      format: 'layers-model', generatedBy: 'psl-convert', convertedBy: 'tools/convert.html',
+      modelTopology: art.modelTopology,
+      weightsManifest: [{ paths: [bin], weights: art.weightSpecs }],
+    };
+    await put(`models/${dir}/model.json`, JSON.stringify(json));
+    await put(`models/${dir}/${bin}`, new Blob([art.weightData]));
+    return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: 'JSON' } };
+  }));
+}
+function assign(model, lookup) {
+  let n = 0;
+  const missing = [];
+  for (const w of model.weights) {
+    const v = lookup(w);
+    if (!v) { missing.push(w.originalName || w.name); continue; }
+    const shape = w.shape;
+    const a = shape.reduce((p, c) => p * c, 1);
+    if (a !== v.value.length || JSON.stringify(shape) !== JSON.stringify(v.shape)) {
+      throw new Error(`shape mismatch ${w.originalName}: model ${JSON.stringify(shape)} vs file ${JSON.stringify(v.shape)}`);
+    }
+    w.write(tf.tensor(Float32Array.from(v.value), shape));
+    n++;
+  }
+  if (missing.length) throw new Error('missing weights: ' + missing.slice(0, 10).join(', ') + ` (+${missing.length})`);
+  return n;
+}
+
+// ---------- Teachable Machine (Keras 2 HDF5) ----------
+async function convertTM() {
+  log('\n[TM] reading keras_model.h5');
+  const buf = await (await fetch('/__project/Teachable_Machine_Model/Extracted/keras_model.h5')).arrayBuffer();
+  FS.writeFile('tm.h5', new Uint8Array(buf));
+  const f = new h5wasm.File('tm.h5', 'r');
+  const topology = clean(JSON.parse(f.attrs['model_config'].value));
+  const store = new Map();     // "Conv1/kernel" -> {value, shape}
+  const mw = f.get('model_weights');
+  for (const ln of mw.attrs['layer_names'].value) {
+    const g = mw.get(ln);
+    for (const wn of g.attrs['weight_names'].value) {
+      const ds = g.get(wn);
+      store.set(wn.replace(/:0$/, ''), { value: ds.value, shape: ds.shape });
+    }
+  }
+  log(`[TM] ${store.size} tensors in file`);
+  const model = await tf.models.modelFromJSON({ modelTopology: topology });
+  const n = assign(model, (w) => {
+    const parts = (w.originalName || w.name).split('/');
+    return store.get(parts.slice(-2).join('/'));
+  });
+  log(`[TM] assigned ${n}/${model.weights.length} weights; output ${JSON.stringify(model.outputs[0].shape)}`);
+  await saveModel(model, 'tm');
+  log('[TM] saved models/tm/');
+  f.close();
+}
+
+// ---------- Custom MobileNetV2 (tf_keras .keras v3 zip) ----------
+async function convertMNV2() {
+  log('\n[MNV2] reading best_mobilenetv2_group.keras');
+  const buf = await (await fetch('/__project/Results/Group_Based/MobileNetV2/best_mobilenetv2_group.keras')).arrayBuffer();
+  const zip = await JSZip.loadAsync(buf);
+  const cfg = JSON.parse(await zip.file('config.json').async('string'));
+  FS.writeFile('m.h5', await zip.file('model.weights.h5').async('uint8array'));
+  const f = new h5wasm.File('m.h5', 'r');
+
+  const outer = cfg.config;
+  const inputName = outer.input_layers[0][0];
+  const inner = outer.layers.find(l => l.class_name === 'Functional');
+  const innerIn = inner.config.input_layers[0][0];
+  const innerOut = inner.config.output_layers[0][0];
+  log('[MNV2] outer layers: ' + outer.layers.map(l => `${l.class_name}:${l.config.name}`).join(', '));
+  const dense = outer.layers.find(l => l.class_name === 'Dense');
+  log(`[MNV2] head: Dense(${dense.config.units}, ${dense.config.activation})`);
+
+  // Map tf_keras saving_lib paths (class-based names, in layer order) to real layer names.
+  const pathOf = new Map();
+  const counters = {};
+  const nameFor = (cls) => { const b = snake(cls); const c = counters[b] = (counters[b] ?? -1) + 1; return c ? `${b}_${c}` : b; };
+  for (const l of inner.config.layers) pathOf.set(l.config.name, `layers/functional/layers/${nameFor(l.class_name)}/vars`);
+  // outer layers have their own counter scope
+  for (const k of Object.keys(counters)) delete counters[k];
+  for (const l of outer.layers) if (l.class_name !== 'Functional') pathOf.set(l.config.name, `layers/${nameFor(l.class_name)}/vars`);
+
+  // Flatten: input_4 -> (inner layers minus inner input) -> GAP -> Dropout -> Dense; preprocessing lambdas move to JS.
+  const ren = (n) => (n === innerIn ? inputName : n);
+  const layers = [];
+  for (const l of outer.layers) {
+    if (l.class_name === 'TFOpLambda') continue;
+    if (l.class_name === 'Functional') {
+      for (const il of inner.config.layers) {
+        if (il.config.name === innerIn) continue;
+        const c = structuredClone(il);
+        c.inbound_nodes = c.inbound_nodes.map(node => node.map(([n, ni, ti]) => [ren(n), ni, ti, {}]));
+        layers.push(c);
+      }
+      continue;
+    }
+    const c = structuredClone(l);
+    if (c.class_name !== 'InputLayer') {
+      c.inbound_nodes = c.inbound_nodes.map(node => node.map(([n, ni, ti]) =>
+        n === inner.config.name ? [innerOut, 0, 0, {}] : [n, 0, ti, {}]));
+    }
+    layers.push(c);
+  }
+  const topology = clean({
+    class_name: 'Model',
+    config: { name: 'psl_mobilenetv2', layers, input_layers: outer.input_layers, output_layers: outer.output_layers },
+    keras_version: 'tfjs-layers', backend: 'tensor_flow.js',
+  });
+  // every layer frozen for inference
+  for (const l of topology.config.layers) if (l.config) l.config.trainable = false;
+
+  const model = await tf.models.modelFromJSON({ modelTopology: topology });
+  const order = { kernel: 0, depthwise_kernel: 0, gamma: 0, beta: 1, moving_mean: 2, moving_variance: 3, bias: 1 };
+  const n = assign(model, (w) => {
+    const [layerName, wname] = (w.originalName || w.name).split('/').slice(-2);
+    const base = pathOf.get(layerName);
+    if (!base) return null;
+    const layerCfg = layers.find(l => l.config.name === layerName);
+    let idx = order[wname];
+    if (wname === 'bias' && layerCfg && ['Conv2D','DepthwiseConv2D','Dense'].includes(layerCfg.class_name)) idx = 1;
+    const ds = f.get(`${base}/${idx}`);
+    return ds ? { value: ds.value, shape: ds.shape } : null;
+  });
+  log(`[MNV2] assigned ${n}/${model.weights.length} weights; output ${JSON.stringify(model.outputs[0].shape)}`);
+  await saveModel(model, 'mobilenetv2');
+  log('[MNV2] saved models/mobilenetv2/');
+  f.close();
+}
+
+// ---------- verification on the 124 group-split test images ----------
+function loadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+async function verify() {
+  const csv = await (await fetch('/__project/Results/Final_Verified_Comparison/final_test_predictions.csv')).text();
+  const rows = csv.trim().split(/\r?\n/).slice(1).map(r => r.split(','));
+  const tm = await tf.loadLayersModel('/models/tm/model.json');
+  const mn = await tf.loadLayersModel('/models/mobilenetv2/model.json');
+  log(`\n[verify] ${rows.length} test images, backend ${tf.getBackend()}`);
+  let cTM = 0, cMN = 0, agreeTM = 0, agreeMN = 0;
+  const preds = [];
+  for (const [file, pid, label, tmRef, mnRef] of rows) {
+    const img = await loadImg(`/__project/Group_Split/test/${label}/${file}`);
+    const px = PSLPre.pixels(img);
+    const xt = PSLPre.forTeachableMachine(px), xm = PSLPre.forMobileNetV2(px);
+    const yt = tm.predict(xt), ym = mn.predict(xm);
+    const pt = yt.dataSync(), pm = ym.dataSync();   // sync read: no rAF dependency in background tabs
+    tf.dispose([xt, xm, yt, ym]);
+    if (preds.length % 20 === 0) log(`[verify] ${preds.length}/${rows.length}`);
+    const at = pt.indexOf(Math.max(...pt)), am = pm.indexOf(Math.max(...pm));
+    if (CLASSES[at] === label) cTM++; if (CLASSES[am] === label) cMN++;
+    if (CLASSES[at] === tmRef) agreeTM++; if (CLASSES[am] === mnRef) agreeMN++;
+    preds.push({ file, label, tm: Array.from(pt, v => +v.toFixed(4)), mn: Array.from(pm, v => +v.toFixed(4)), tmRef, mnRef });
+  }
+  log(`[verify] TM   correct ${cTM}/${rows.length}   agrees with Python run on ${agreeTM}/${rows.length}`);
+  log(`[verify] MNV2 correct ${cMN}/${rows.length}   agrees with Python run on ${agreeMN}/${rows.length}`);
+  window.RESULT = { cTM, cMN, agreeTM, agreeMN, preds };
+  await put('models/test_predictions.json', JSON.stringify(preds));
+  log('[verify] wrote models/test_predictions.json');
+}
+
+document.getElementById('go').onclick = async () => {
+  try { await convertTM(); await convertMNV2(); await verify(); log('\nDONE'); }
+  catch (e) { log('ERROR ' + e.stack); }
+};
+document.getElementById('verify').onclick = async () => {
+  try { await verify(); log('\nDONE'); } catch (e) { log('ERROR ' + e.stack); }
+};
+</script>

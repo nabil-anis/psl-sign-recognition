@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading hands — Pakistan Sign Language recognition</title>
+<meta name="description" content="Teachable Machine vs. a fine-tuned MobileNetV2 on ten Urdu letters of Pakistan Sign Language, tested on people neither model had seen. Runs live in your browser.">
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='%23c96442'><path d='M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z'/><path transform='rotate(60 12 12)' d='M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z'/><path transform='rotate(120 12 12)' d='M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z'/><path transform='rotate(180 12 12)' d='M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z'/><path transform='rotate(240 12 12)' d='M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z'/><path transform='rotate(300 12 12)' d='M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z'/></g></svg>">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- a hand-drawn six-petal mark; rotates while something is thinking -->
+    <symbol id="spark" viewBox="0 0 24 24">
+      <g fill="currentColor">
+        <path d="M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z"/>
+        <path transform="rotate(60 12 12)" d="M12 3c.8 0 1.2 3.8 1.2 6.1S12.8 12 12 12s-1.2-.5-1.2-2.9S11.2 3 12 3z"/>
+        <path transform="rotate(120 12 12)" d="M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z"/>
+        <path transform="rotate(180 12 12)" d="M12 3c.8 0 1.2 3.8 1.2 6.1S12.8 12 12 12s-1.2-.5-1.2-2.9S11.2 3 12 3z"/>
+        <path transform="rotate(240 12 12)" d="M12 1.5c.9 0 1.3 4.5 1.3 7.2S12.9 12 12 12s-1.3-.6-1.3-3.3S11.1 1.5 12 1.5z"/>
+        <path transform="rotate(300 12 12)" d="M12 3c.8 0 1.2 3.8 1.2 6.1S12.8 12 12 12s-1.2-.5-1.2-2.9S11.2 3 12 3z"/>
+      </g>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<nav class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><svg><use href="#spark"/></svg> PSL&nbsp;·&nbsp;Sign Recognition</a>
+    <ul>
+      <li><a class="link" href="#demo">Try it</a></li>
+      <li><a class="link" href="#results">Results</a></li>
+      <li><a class="link" href="#letters">Letters</a></li>
+      <li><a class="link" href="#training">Training</a></li>
+      <li><a class="link" href="#method">Method</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ============================== HERO ============================== -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Research project · Pakistan Sign Language</span>
+      <h1>
+        <span class="line"><span>Reading hands,</span></span>
+        <span class="line"><span>one letter</span></span>
+        <span class="line"><span>at a <em>time.</em></span></span>
+      </h1>
+      <p class="lede">Two image classifiers, Google's Teachable Machine and a fine-tuned MobileNetV2, learned ten Urdu letters of Pakistan Sign Language. Then they were tested on thirteen people neither had ever seen.</p>
+      <div class="cta">
+        <a class="btn primary" href="#demo">Try it in your browser <svg><use href="#arrow"/></svg></a>
+        <a class="btn ghost" href="#results">Read the results</a>
+      </div>
+    </div>
+    <div class="specimen" aria-hidden="true">
+      <div class="card" id="specCard"></div>
+      <div class="glyph">
+        <svg viewBox="0 0 100 100"><circle id="specRing" cx="50" cy="50" r="49" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg>
+        <span id="specGlyph">ا</span>
+      </div>
+      <div class="caption"><small id="specIdx">01 / 10</small><b id="specName">Alif</b></div>
+    </div>
+  </div>
+  <div class="scroll-hint">scroll<i></i></div>
+</header>
+
+<div class="stats">
+  <div class="wrap">
+    <div class="stat rv"><div class="num" data-count="811">0</div><div class="lbl">photographs of hand signs</div></div>
+    <div class="stat rv" style="--d:1"><div class="num" data-count="10">0</div><div class="lbl">Urdu letters: <bdi class="ur">ا ب پ ٹ چ د ڈ ر ز س</bdi></div></div>
+    <div class="stat rv" style="--d:2"><div class="num" data-count="82">0</div><div class="lbl">signers, each kept in exactly one split</div></div>
+    <div class="stat rv" style="--d:3"><div class="num" data-count="85.5" data-dec="1">0<sup>%</sup></div><div class="lbl">test accuracy, for both models</div></div>
+  </div>
+</div>
+
+<!-- ============================== DEMO ============================== -->
+<section class="block" id="demo">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="eyebrow rv">Live demo</span>
+        <h2 class="rv" style="--d:1">Show it a sign.<br><em>Both models answer.</em></h2>
+      </div>
+      <p class="rv" style="--d:2">Both networks run here on your device with TensorFlow.js. Nothing is uploaded. Pick a photo from the held-out test set, use your own image, or turn on the camera and sign a letter.</p>
+    </div>
+
+    <div class="demo">
+      <div class="panel input-panel rv">
+        <div class="tabs" id="srcTabs">
+          <span class="pill"></span>
+          <button class="on" data-src="samples">Test set</button>
+          <button data-src="upload">Upload</button>
+          <button data-src="camera">Camera</button>
+        </div>
+        <div class="stage" id="stage">
+          <div class="drop" id="dropHint">
+            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="30" height="24" rx="4"/><circle cx="14" cy="17" r="3"/><path d="M35 26l-8-7-12 11"/></svg>
+            <b>Drop an image here</b>or click to choose one. Pasting works too.
+          </div>
+          <img id="stageImg" alt="" hidden>
+          <video id="stageVideo" playsinline muted hidden></video>
+          <div class="guide" id="guide" data-state="search" hidden>
+            <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+            <div class="cap"><svg class="spark"><use href="#spark"/></svg><span id="guideText">Fit your hand inside the corners</span><em></em></div>
+          </div>
+          <div class="scan"></div>
+          <div class="pending"><svg class="spark" style="width:28px;height:28px;color:var(--clay);animation:spin 1.6s var(--ease-io) infinite"><use href="#spark"/></svg></div>
+          <input type="file" id="file" accept="image/*" hidden>
+        </div>
+        <div class="samples" id="samplesBox">
+          <div class="row"><span>One unseen signer per letter</span><button id="shuffle">Shuffle ↻</button></div>
+          <div class="thumbs" id="thumbs"></div>
+        </div>
+        <div class="status busy" id="status"><svg class="spark"><use href="#spark"/></svg><span>Waiting to load the models (11.6 MB)…</span></div>
+      </div>
+
+      <div class="results">
+        <div class="truth rv" id="truth"><span>Choose an image to see what each model thinks.</span></div>
+        <article class="panel model mnc idle rv" style="--d:1" id="cardMN">
+          <header><h3>Custom MobileNetV2</h3><span class="tag">ImageNet backbone · 9.3 MB</span></header>
+          <div class="top"><div class="g"><span>·</span></div><div class="name">—<small>top prediction</small></div><div class="conf">—<small>confidence</small></div></div>
+          <div class="bars"></div>
+          <footer><span class="lat">—</span><span>input 224 × 224, bilinear</span></footer>
+        </article>
+        <article class="panel model tmc idle rv" style="--d:2" id="cardTM">
+          <header><h3>Teachable Machine</h3><span class="tag">MobileNetV2 α 0.35 · 2.3 MB</span></header>
+          <div class="top"><div class="g"><span>·</span></div><div class="name">—<small>top prediction</small></div><div class="conf">—<small>confidence</small></div></div>
+          <div class="bars"></div>
+          <footer><span class="lat">—</span><span>input 224 × 224, bicubic</span></footer>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== RESULTS / TIE ============================== -->
+<section class="block" id="results">
+  <div class="wrap">
+    <div class="tie">
+      <div>
+        <span class="eyebrow rv">The headline</span>
+        <h2 class="rv" style="--d:1">A dead heat,<br><em>for different reasons.</em></h2>
+        <p class="lede rv" style="--d:2;margin-top:24px">Each model got 106 of the 124 test images right. They didn't get the same ones wrong, though. Each dot is one test photograph, grouped by which model got it right.</p>
+        <div class="legend rv" style="--d:3">
+          <div><i style="background:var(--ink-2)"></i>Both models correct<b data-count="96">0</b></div>
+          <div><i style="background:var(--clay)"></i>Only MobileNetV2 correct<b data-count="10">0</b></div>
+          <div><i style="background:var(--olive)"></i>Only Teachable Machine correct<b data-count="10">0</b></div>
+          <div><i style="background:var(--rule-2)"></i>Both wrong<b data-count="8">0</b></div>
+        </div>
+        <p class="quote rv" style="--d:4">Ten wins each among the twenty images where they disagree, so McNemar's exact test gives p&nbsp;=&nbsp;1.00. On this data, neither model is measurably better.</p>
+      </div>
+      <div class="dots rv" id="dots"><svg viewBox="0 0 440 440"></svg></div>
+    </div>
+
+    <div class="metrics" id="metrics"></div>
+  </div>
+</section>
+
+<!-- ============================== PER LETTER ============================== -->
+<section class="block" id="letters">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="eyebrow rv">Letter by letter</span>
+        <h2 class="rv" style="--d:1">Same score,<br><em>different blind spots.</em></h2>
+      </div>
+      <p class="rv" style="--d:2">The overall numbers match, but the per-letter numbers don't. MobileNetV2 is perfect on <bdi class="ur">ب</bdi> Bay and <bdi class="ur">ر</bdi> Ray, where Teachable Machine slips. It also falls apart on <bdi class="ur">ٹ</bdi> Taay, a closed-fist shape that looks a lot like <bdi class="ur">ا</bdi> Alif and <bdi class="ur">س</bdi> Seen.</p>
+    </div>
+    <div class="letters">
+      <div>
+        <div class="seg-ctl" id="metricCtl"><span class="pill"></span><button class="on" data-k="2">F1</button><button data-k="0">Precision</button><button data-k="1">Recall</button></div>
+        <div class="dumb rv" id="dumb"></div>
+      </div>
+      <aside class="side rv" style="--d:2">
+        <div class="key"><span><i style="background:var(--clay)"></i>MobileNetV2</span><span><i style="background:var(--olive)"></i>Teachable Machine</span></div>
+        <h3>Where they part ways</h3>
+        <p><b>Alif <bdi class="ur">ا</bdi>.</b> MobileNetV2 never wrongly calls anything Alif (precision 1.00), but it only recognises 7 of the 13 real ones. Five of the misses get called Taay.</p>
+        <p><b>Taay <bdi class="ur">ٹ</bdi>.</b> MobileNetV2's weakest letter (F1 0.60). Half of what it labels Taay is really Alif or Seen.</p>
+        <p><b>Bay <bdi class="ur">ب</bdi> and Ray <bdi class="ur">ر</bdi>.</b> MobileNetV2 gets all 26 right. Teachable Machine loses a few Bays to Alif and Seen.</p>
+        <p class="small">Each letter has only 11 to 13 test images, so one image moves recall by about 8 points.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== CONFUSION ============================== -->
+<section class="block" id="confusion">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="eyebrow rv">Confusion matrices</span>
+        <h2 class="rv" style="--d:1">What it saw,<br><em>what it said.</em></h2>
+      </div>
+      <p class="rv" style="--d:2">Rows are the true letter and columns are the prediction. A perfect model would light up only the diagonal. Hover over a cell to read it, or switch models and watch which errors move.</p>
+    </div>
+    <div class="cm-wrap">
+      <div>
+        <div class="seg-ctl" id="cmCtl"><span class="pill"></span><button class="on" data-m="mn">MobileNetV2</button><button data-m="tm">Teachable Machine</button></div>
+        <div class="cm rv" id="cm"></div>
+      </div>
+      <div class="cm-side rv" style="--d:2">
+        <h3 id="cmTitle">Most frequent mix-ups</h3>
+        <ul class="confusions" id="cmList"></ul>
+        <div class="readout" id="cmRead"><div class="big">Hover a cell</div><p>Each cell counts test images of one letter (row) given another label (column).</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== EFFICIENCY ============================== -->
+<section class="block" id="efficiency">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="eyebrow rv">Cost</span>
+        <h2 class="rv" style="--d:1">Smaller isn't<br><em>always faster.</em></h2>
+      </div>
+      <p class="rv" style="--d:2">Teachable Machine's export is a quarter of the size, yet on the benchmark GPU it took almost twice as long per image. Part of that gap is the larger 100-unit head and the external preprocessing step. The two numbers measure different things, so which one matters depends on where the model will run.</p>
+    </div>
+    <div class="eff">
+      <div class="panel rv" id="effSize">
+        <h3>Model file size</h3><p class="sub">Keras export on disk</p>
+        <div class="hbar m"><div class="lab"><span>Custom MobileNetV2</span><b>9.27 MB</b></div><div class="tr"><i style="--w:100%"></i></div></div>
+        <div class="hbar t"><div class="lab"><span>Teachable Machine</span><b>2.34 MB</b></div><div class="tr"><i style="--w:25.2%"></i></div></div>
+        <p class="foot">Lower is better</p>
+      </div>
+      <div class="panel rv" style="--d:1" id="effLat">
+        <h3>Inference latency</h3><p class="sub">Median of 100 single-image predictions on an NVIDIA T4, after 20 warm-up runs</p>
+        <div class="hbar m"><div class="lab"><span>Custom MobileNetV2</span><b>64.1 ms</b></div><div class="tr"><i style="--w:56.3%"></i></div></div>
+        <div class="hbar t"><div class="lab"><span>Teachable Machine</span><b>113.8 ms</b></div><div class="tr"><i style="--w:100%"></i></div></div>
+        <p class="foot">Lower is better · Keras model.predict() wall-clock time</p>
+        <p class="live-lat" id="liveLat">Run the demo above to time both models on this device.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== TRAINING ============================== -->
+<section class="block" id="training">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="eyebrow rv">Training</span>
+        <h2 class="rv" style="--d:1">Twenty epochs<br><em>on a frozen backbone.</em></h2>
+      </div>
+      <p class="rv" style="--d:2">MobileNetV2's ImageNet weights stayed frozen. Only a pooling layer, dropout and a ten-way softmax were trained. Validation accuracy passed 90% by epoch 10 and ended at 93.2%. The training curve sits a few points above it, so there is some overfitting, but not much.</p>
+    </div>
+    <div class="panel curve rv">
+      <div class="curve-top">
+        <div class="seg-ctl" id="curveCtl" style="margin:0"><span class="pill"></span><button class="on" data-c="acc">Accuracy</button><button data-c="loss">Loss</button></div>
+        <div class="curve-legend"><span><i style="background:var(--clay)"></i>Training</span><span style="color:var(--ink-2)"><i class="dash"></i>Validation</span></div>
+      </div>
+      <svg id="curve" viewBox="0 0 1000 380"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== METHOD ============================== -->
+<section class="block" id="method">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="eyebrow rv">Method</span>
+        <h2 class="rv" style="--d:1">Split by <em>person</em>,<br>not by photo.</h2>
+      </div>
+      <p class="rv" style="--d:2">If one signer's photos appear in both training and test, a model can pass by recognising that hand, sleeve and background instead of the sign. So every signer was assigned to exactly one split. All 124 test images come from 13 people the models never saw.</p>
+    </div>
+
+    <div class="split-viz rv" id="splitViz"><svg viewBox="0 0 1160 260"></svg></div>
+
+    <div class="steps">
+      <div class="step rv"><h3>Select</h3><p>811 photographs of ten letters were taken from a larger PSL alphabet set, about 81 per letter, each tagged with its signer ID (<code>s0251</code>…).</p></div>
+      <div class="step rv" style="--d:1"><h3>Split</h3><p>A group split by signer: 57 people (569 images) for training, 12 (118) for validation, 13 (124) for test. No signer appears in two splits.</p></div>
+      <div class="step rv" style="--d:2"><h3>Train</h3><p>Teachable Machine was trained in its web UI on a MobileNetV2 α&nbsp;0.35 backbone with a 100-unit head. The custom model uses a frozen MobileNetV2 α&nbsp;1.0, global average pooling, dropout and softmax.</p></div>
+      <div class="step rv" style="--d:3"><h3>Compare</h3><p>Both models were scored on the same 124 images. The comparison is paired (McNemar's exact test), because they see identical inputs.</p></div>
+    </div>
+
+    <div class="caveats rv">
+      <div><span class="eyebrow">Read with care</span><h3 style="margin-top:16px">What these numbers can and can't say</h3></div>
+      <ul>
+        <li>124 images from 13 signers is a small test set. The 95% confidence interval on 85.5% runs from about 78% to 91%, so small differences between the models are within noise.</li>
+        <li>Teachable Machine's training settings aren't exported, so they can't be audited. The MobileNetV2 checkpoint also lacks a complete record of its training run.</li>
+        <li>An earlier group-based run scored Teachable Machine at 83.1%. Re-evaluating it with its exact preprocessing (PIL resize, scaling to [−1, 1]) gave 85.5%. The verified figure is used throughout.</li>
+        <li id="browserCheck">The models on this page were converted to TensorFlow.js and re-scored in the browser on all 124 original test images. Both reproduce the Python predictions on 124 of 124 images, 106 correct each. The thumbnails in the demo are downscaled, so a borderline image can occasionally flip.</li>
+        <li>Photos are of single, static letters against plain backgrounds. Live camera input, other lighting and continuous signing are outside what was tested.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    <span class="sig"><svg><use href="#spark"/></svg> PSL Research Project · Teachable Machine vs. MobileNetV2</span>
+    <span>Models run locally with TensorFlow.js. Your images stay on your device.</span>
+  </div>
+</footer>
+
+<div id="tip" style="position:fixed;z-index:60;pointer-events:none;opacity:0;transition:opacity .2s;background:#fff;border-radius:12px;padding:8px;box-shadow:0 0 0 1px var(--rule),0 20px 40px -20px rgba(60,45,30,.4);font:400 12px var(--mono);color:var(--ink-2);width:136px"></div>
+
+<script src="vendor/tf.min.js" defer></script>
+<script src="js/data.js" defer></script>
+<script src="js/preprocess.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
