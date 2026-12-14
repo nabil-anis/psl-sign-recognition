@@ -90,6 +90,7 @@
     }));
     const init = () => place(btns.find((b) => b.classList.contains('on')));
     init(); addEventListener('resize', init); document.fonts && document.fonts.ready.then(init);
+    if (window.ResizeObserver) new ResizeObserver(init).observe(root);   // e.g. the Settings button appearing beside the tabs
   }
 
   // ================================================================ data
@@ -272,10 +273,27 @@
   }, { rootMargin: '400px 0px' });
   ready.then(() => { drawThumbs(false); demoIO.observe($('#demo')); });
 
+  // settings drawer (slides in from the right, so the picture and both cards fit one screen)
+  const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
+  document.body.append(drawer, scrim);           // fixed overlay: keep it out of transformed ancestors
+  function openDrawer(on) {
+    drawer.classList.toggle('open', on); scrim.classList.toggle('open', on);
+    drawer.inert = !on; setBtn.setAttribute('aria-expanded', String(on));
+    if (on) $('#drawerClose').focus(); else if (document.activeElement && drawer.contains(document.activeElement)) setBtn.focus();
+  }
+  setBtn.addEventListener('click', () => openDrawer(!drawer.classList.contains('open')));
+  $('#drawerClose').addEventListener('click', () => openDrawer(false));
+  scrim.addEventListener('click', () => openDrawer(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) openDrawer(false); });
+
   // source tabs
-  segmented($('#srcTabs'), (b) => setMode(b.dataset.src));
-  function setMode(m) {
+  segmented($('#srcTabs'), (b) => setMode(b.dataset.src, true));
+  function setMode(m, byUser) {
     mode = m;
+    setBtn.hidden = m === 'samples';
+    if (m === 'samples') openDrawer(false);
+    $('.demo').classList.toggle('cam', m === 'camera');
+    if (byUser && m === 'camera') $('.input-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     upLab.hidden = m !== 'upload';
     if (m !== 'upload') lastUpload = null;
     drawScore();

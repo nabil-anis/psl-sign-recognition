@@ -41,12 +41,14 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.locator('#demo').scrollIntoViewIfNeeded();
 await page.click('#srcTabs [data-src=camera]');
+await page.click('#setBtn');   // settings live in the slide-out drawer
 await page.selectOption('#optFrame', framing);
 for (const [id, v] of sets) {
   const kind = await page.$eval('#' + id, (e) => e.type);
   if (kind === 'checkbox') await page.setChecked('#' + id, v === 'true'); else await page.selectOption('#' + id, v);
 }
 await page.check('#optDiag');
+await page.click('#drawerClose');
 const samples = [];
 const t0 = Date.now();
 while (Date.now() - t0 < +secs * 1000) {

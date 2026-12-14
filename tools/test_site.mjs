@@ -86,7 +86,7 @@ await page.waitForFunction(() => !document.querySelector('#cardMN').classList.co
 const before = await page.evaluate(() => ({ badge: document.querySelector('#cardMN .srcbadge').textContent, name: document.querySelector('#cardMN .top .name').innerText }));
 await page.click('#srcTabs [data-src=camera]');
 const justAfter = await page.evaluate(() => ({ badge: document.querySelector('#cardMN .srcbadge').textContent, idle: document.querySelector('#cardMN').classList.contains('idle'), name: document.querySelector('#cardMN .top .name').innerText }));
-await page.check('#optDiag');
+await page.click('#setBtn'); await page.check('#optDiag'); await page.click('#drawerClose');
 const samples = [];
 for (let i = 0; i < 40; i++) {     // 20 s
   await page.waitForTimeout(500);
