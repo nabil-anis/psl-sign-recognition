@@ -104,6 +104,7 @@
           </div>
           <img id="stageImg" alt="" hidden>
           <video id="stageVideo" playsinline muted hidden></video>
+          <canvas class="overlay" id="overlay" hidden></canvas>
           <div class="guide" id="guide" data-state="search" hidden>
             <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
             <div class="cap"><svg class="spark"><use href="#spark"/></svg><span id="guideText">Fit your hand inside the corners</span><em></em></div>
@@ -116,6 +117,29 @@
           <div class="row"><span>One unseen signer per letter</span><button id="shuffle">Shuffle ↻</button></div>
           <div class="thumbs" id="thumbs"></div>
         </div>
+        <div class="camctl" id="camCtl" hidden>
+          <p class="tips"><b>For best results:</b> sign with one hand against a plain, light wall, evenly lit from the front (no window behind you). Keep the whole hand and wrist in view, about an arm's length from the camera. The dashed box shows exactly what the models see.</p>
+          <label>Framing
+            <select id="optFrame">
+              <option value="hand" selected>Find my hand (MediaPipe) and frame it like the dataset</option>
+              <option value="fixed">Fixed: whole camera view (original behaviour)</option>
+            </select></label>
+          <label>Orientation
+            <select id="optFlip">
+              <option value="auto" selected>Auto: match the dataset's hand orientation</option>
+              <option value="mirror">Mirrored, as shown on screen</option>
+              <option value="raw">Raw camera image</option>
+            </select></label>
+          <label>Teachable Machine input
+            <select id="optTM">
+              <option value="native" selected>Native: centre square crop (as Teachable Machine trains)</option>
+              <option value="paper">As evaluated in the paper: stretch to square</option>
+            </select></label>
+          <label>Confidence threshold <output id="thrOut">60%</output>
+            <input type="range" id="optThr" min="0.3" max="0.95" step="0.05" value="0.6"></label>
+          <label class="chk"><input type="checkbox" id="optDiag"> Show diagnostic panel</label>
+          <p class="note">Confidence is the model's own softmax score, averaged over the last second. It is not accuracy, and the threshold does not make a model more accurate: it only decides when the page says “Uncertain” instead of naming a letter.</p>
+        </div>
         <div class="status busy" id="status"><svg class="spark"><use href="#spark"/></svg><span>Waiting to load the models (11.6 MB)…</span></div>
       </div>
 
@@ -125,17 +149,39 @@
           <header><h3>Custom MobileNetV2</h3><span class="tag">ImageNet backbone · 9.3 MB</span></header>
           <div class="top"><div class="g"><span>·</span></div><div class="name">—<small>top prediction</small></div><div class="conf">—<small>confidence</small></div></div>
           <div class="bars"></div>
+          <div class="livemeta" hidden></div>
           <footer><span class="lat">—</span><span>input 224 × 224, bilinear</span></footer>
         </article>
         <article class="panel model tmc idle rv" style="--d:2" id="cardTM">
           <header><h3>Teachable Machine</h3><span class="tag">MobileNetV2 α 0.35 · 2.3 MB</span></header>
           <div class="top"><div class="g"><span>·</span></div><div class="name">—<small>top prediction</small></div><div class="conf">—<small>confidence</small></div></div>
           <div class="bars"></div>
-          <footer><span class="lat">—</span><span>input 224 × 224, bicubic</span></footer>
+          <div class="livemeta" hidden></div>
+          <footer><span class="lat">—</span><span class="prepnote">input 224 × 224, bicubic</span></footer>
         </article>
       </div>
     </div>
-  </div>
+    <div class="diag" id="diag" hidden>
+      <header><h3>Diagnostic panel</h3><span>developer view · one captured frame, fed to both models</span></header>
+      <div class="diag-grid">
+        <figure><canvas id="dRaw"></canvas><figcaption id="dRawCap">raw frame</figcaption></figure>
+        <figure><canvas id="dCrop"></canvas><figcaption id="dCropCap">region classified</figcaption></figure>
+        <figure><canvas id="dMN" width="224" height="224"></canvas><figcaption id="dMNCap">MobileNetV2 input</figcaption></figure>
+        <figure><canvas id="dTM" width="224" height="224"></canvas><figcaption id="dTMCap">Teachable Machine input</figcaption></figure>
+      </div>
+      <div class="diag-cols">
+        <pre id="dInfo"></pre>
+        <pre id="dProbs"></pre>
+        <pre id="dLog"></pre>
+      </div>
+      <div class="diag-save">
+        <label>Letter you are signing
+          <select id="dLabel"><option value="">— unlabelled —</option></select></label>
+        <button id="dSave">Save this frame to my computer</button>
+        <span>Saves the classified region (PNG) and the model outputs (JSON) as downloads on this device only. Nothing is uploaded. Score saved frames later with <code>node tools/validate_browser.mjs --images &lt;folder&gt;</code>.</span>
+      </div>
+    </div>
+</div>
 </section>
 
 <!-- ============================== RESULTS / TIE ============================== -->
@@ -305,6 +351,7 @@
 <script src="vendor/tf.min.js" defer></script>
 <script src="js/data.js" defer></script>
 <script src="js/preprocess.js" defer></script>
+<script src="js/handcrop.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>

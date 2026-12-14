@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<!--
+  Browser-side validation harness. Runs the SAME files the site uses (vendor/tf.min.js,
+  js/preprocess.js, js/handcrop.js, models/*) on a list of images, under named
+  preprocessing variants, and returns raw probabilities.
+
+  Driven headlessly by tools/validate_browser.mjs (writes validation/browser_*.json),
+  or open it from any static server and press "Run" to see a summary in the page.
+  Nothing here changes a model: variants only change the pixels fed in.
+-->
+<meta charset="utf-8">
+<title>PSL validation harness</title>
+<style>body{font:13px/1.5 ui-monospace,Consolas,monospace;padding:24px;background:#faf9f5;color:#1f1e1d}pre{white-space:pre-wrap}</style>
+<button id="run">Run on the 124 bundled samples</button> <label><input type="checkbox" id="cpu"> force CPU backend</label>
+<pre id="out"></pre>
+<script src="../vendor/tf.min.js"></script>
+<script>window.PSL_ROOT = new URL('../', location.href).href;</script>
+<script src="../js/preprocess.js"></script>
+<script src="../js/handcrop.js"></script>
+<script>
+const CLASSES = ['Alif','Bay','Chay','Daal','Dal','Pay','Ray','Seen','Taay','Zay'];
+const ROOT = window.PSL_ROOT;
+let M = null;
+async function loadModels(backend) {
+  if (backend) await tf.setBackend(backend);
+  await tf.ready();
+  if (!M) M = {
+    tm: await tf.loadLayersModel(ROOT + 'models/tm/model.json'),
+    mn: await tf.loadLayersModel(ROOT + 'models/mobilenetv2/model.json'),
+  };
+  return { backend: tf.getBackend(), tmIn: M.tm.inputs[0].shape, tmOut: M.tm.outputs[0].shape, mnIn: M.mn.inputs[0].shape, mnOut: M.mn.outputs[0].shape };
+}
+function loadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('load ' + src)); i.src = src; });
+}
+const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+function imageData(img, { crop, mirror, canvasW, canvasH, place, fill } = {}) {
+  // Draw `img` (optionally cropped, mirrored, or placed small inside a bigger canvas) and read pixels.
+  const sw = crop ? crop.w : img.naturalWidth, sh = crop ? crop.h : img.naturalHeight;
+  const W = canvasW || sw, H = canvasH || sh;
+  cv.width = W; cv.height = H;
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  if (fill) { cx.fillStyle = fill; cx.fillRect(0, 0, W, H); }
+  if (mirror) { cx.translate(W, 0); cx.scale(-1, 1); }
+  const d = place || { x: 0, y: 0, w: W, h: H };
+  cx.drawImage(img, crop ? crop.x : 0, crop ? crop.y : 0, sw, sh, d.x, d.y, d.w, d.h);
+  return cx.getImageData(0, 0, W, H);
+}
+function centerSquare(px) {
+  const s = Math.min(px.width, px.height);
+  cv.width = px.width; cv.height = px.height; cx.putImageData(px, 0, 0);
+  return cx.getImageData(Math.floor((px.width - s) / 2), Math.floor((px.height - s) / 2), s, s);
+}
+function edgeColour(img) {          // median colour of the top row, i.e. the wall
+  const d = imageData(img); const r = [], g = [], b = [];
+  for (let x = 0; x < d.width; x++) { r.push(d.data[x * 4]); g.push(d.data[x * 4 + 1]); b.push(d.data[x * 4 + 2]); }
+  const med = (a) => a.sort((p, q) => p - q)[a.length >> 1];
+  return `rgb(${med(r)},${med(g)},${med(b)})`;
+}
+// Preprocessing variants. 'site' is the corrected/production path for each model.
+const PREP = {
+  tm_site: (px) => PSLPre.forTeachableMachine(px),
+  mn_site: (px) => PSLPre.forMobileNetV2(px),
+  // Teachable Machine's own runtime (@teachablemachine/image): centre square crop, /127 - 1
+  tm_centercrop: (px) => PSLPre.forTeachableMachine(centerSquare(px)),
+  mn_centercrop: (px) => PSLPre.forMobileNetV2(centerSquare(px)),
+  // deliberate faults, to show what each class of bug would look like
+  tm_bgr: (px) => tf.tidy(() => PSLPre.forTeachableMachine(px).reverse(-1)),
+  mn_bgr: (px) => tf.tidy(() => PSLPre.forMobileNetV2(px).reverse(-1)),
+  tm_01: (px) => tf.tidy(() => PSLPre.forTeachableMachine(px).add(1).div(2)),
+  mn_01: (px) => tf.tidy(() => PSLPre.forMobileNetV2(px).add(1).div(2)),
+  tm_255: (px) => tf.tidy(() => PSLPre.forTeachableMachine(px).add(1).mul(127.5)),
+  mn_255: (px) => tf.tidy(() => PSLPre.forMobileNetV2(px).add(1).mul(127.5)),
+  tm_double: (px) => tf.tidy(() => PSLPre.forTeachableMachine(px).div(127.5).sub(1)),
+  mn_double: (px) => tf.tidy(() => PSLPre.forMobileNetV2(px).div(127.5).sub(1)),
+};
+function predict(model, x) {
+  const t0 = performance.now();
+  const y = M[model].predict(x); const p = Array.from(y.dataSync());
+  const ms = performance.now() - t0; tf.dispose([x, y]);
+  return { p, ms };
+}
+function stats(x) { return tf.tidy(() => ({ min: x.min().dataSync()[0], max: x.max().dataSync()[0], mean: x.mean().dataSync()[0], shape: x.shape, dtype: x.dtype })); }
+
+// One image, many variants. geom: {mirror, zoom (hand-region scale inside a 3:4 frame), handcrop}
+async function evalImage(src, { variants = ['site'], mirror = false, zoom = 0, handcrop = false, want = {} } = {}) {
+  const img = await loadImg(src);
+  let px, info = {};
+  if (zoom) {
+    // Synthetic "hand further from the camera": the photo occupies `zoom` of a 3:4 frame's
+    // height, the rest is filled with the photo's own wall colour. Scale change only.
+    const H = Math.round(img.naturalHeight / zoom), W = Math.round(H * 3 / 4);
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const place = { x: Math.round((W - w) / 2), y: H - h, w, h };   // arm enters from the bottom edge
+    px = imageData(img, { canvasW: Math.max(W, w), canvasH: H, place: { ...place, x: Math.round((Math.max(W, w) - w) / 2) }, fill: edgeColour(img), mirror });
+  } else px = imageData(img, { mirror });
+  if (handcrop) {
+    cv.width = px.width; cv.height = px.height; cx.putImageData(px, 0, 0);
+    const det = await PSLHand.detect(cv);
+    info.det = det && { box: det.box, score: det.score, handedness: det.handedness, W: det.W, H: det.H };
+    if (det) {
+      const c = PSLHand.cropFor(det, px.width, px.height);
+      info.crop = c;
+      px = cx.getImageData(c.x, c.y, c.w, c.h);
+    } else info.crop = null;
+  }
+  const out = { w: px.width, h: px.height, ...info };
+  for (const v of variants) {
+    const tmx = (PREP['tm_' + v] || PREP.tm_site)(px), mnx = (PREP['mn_' + v] || PREP.mn_site)(px);
+    if (want.stats) { out['tmStats_' + v] = stats(tmx); out['mnStats_' + v] = stats(mnx); }
+    const a = predict('tm', tmx), b = predict('mn', mnx);
+    out[v] = { tm: a.p, mn: b.p, tmMs: a.ms, mnMs: b.ms };
+  }
+  return out;
+}
+// Framing statistics of an image set: where the hand's landmark box sits in each photo.
+async function framing(src) {
+  const img = await loadImg(src);
+  const det = await PSLHand.detect(img);
+  return { W: img.naturalWidth, H: img.naturalHeight, det: det && { box: det.box, score: det.score, handedness: det.handedness } };
+}
+window.V = { loadModels, evalImage, framing, CLASSES };
+
+document.getElementById('run').onclick = async () => {
+  const out = document.getElementById('out'); const log = (s) => (out.textContent += s + '\n');
+  const info = await loadModels(document.getElementById('cpu').checked ? 'cpu' : undefined);
+  log(JSON.stringify(info));
+  const preds = await (await fetch(ROOT + 'models/test_predictions.json')).json();
+  let t = 0, m = 0;
+  for (const p of preds) {
+    const r = await evalImage(ROOT + 'samples/' + p.file.toLowerCase().replace(/\.jpe?g$/, '') + '.jpg');
+    const am = (a) => a.indexOf(Math.max(...a));
+    if (CLASSES[am(r.site.tm)] === p.label) t++; if (CLASSES[am(r.site.mn)] === p.label) m++;
+  }
+  log(`bundled 360px samples: TM ${t}/${preds.length}, MNV2 ${m}/${preds.length}`);
+};
+</script>

@@ -23,6 +23,7 @@ $types = @{
   '.png'='image/png'; '.jpg'='image/jpeg'; '.jpeg'='image/jpeg'; '.webp'='image/webp'; '.ico'='image/x-icon'
   '.h5'='application/octet-stream'; '.keras'='application/octet-stream'; '.txt'='text/plain; charset=utf-8'
   '.csv'='text/csv; charset=utf-8'; '.woff2'='font/woff2'
+  '.mjs'='text/javascript; charset=utf-8'; '.wasm'='application/wasm'; '.task'='application/octet-stream'
 }
 
 function Resolve-Inside([string]$root, [string]$rel) {

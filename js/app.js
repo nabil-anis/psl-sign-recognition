@@ -157,17 +157,21 @@
     return loading;
   }
 
-  function render(k, probs, truthIdx, ms) {
+  // `over` replaces the headline (used by the live camera's "Uncertain" state).
+  function render(k, probs, truthIdx, ms, over) {
     const card = cards[k];
     card.classList.remove('idle');
+    if (!over) card.classList.remove('uncertain');
     const top = argmax(probs);
     const g = $('.top .g span', card);
-    if (g.textContent !== C[top].glyph) {
+    const glyph = over ? over.glyph : C[top].glyph;
+    if (g.textContent !== glyph && g.dataset.next !== glyph) {
+      g.dataset.next = glyph;
       g.classList.add('swap');
-      setTimeout(() => { g.textContent = C[top].glyph; g.classList.remove('swap'); }, 180);
+      setTimeout(() => { g.textContent = g.dataset.next; g.classList.remove('swap'); }, 180);
     }
-    $('.top .name', card).innerHTML = `${C[top].name}<small>top prediction</small>`;
-    $('.top .conf', card).innerHTML = `${(probs[top] * 100).toFixed(1)}%<small>confidence</small>`;
+    $('.top .name', card).innerHTML = over ? over.name : `${C[top].name}<small>top prediction</small>`;
+    $('.top .conf', card).innerHTML = over ? over.conf : `${(probs[top] * 100).toFixed(1)}%<small>confidence</small>`;
     $$('.bar', card).forEach((b, i) => {
       $('i', b).style.width = (probs[i] * 100).toFixed(2) + '%';
       $('.v', b).textContent = (probs[i] * 100).toFixed(1) + '%';
@@ -285,87 +289,307 @@
   stage.addEventListener('drop', (e) => e.dataTransfer.files[0] && useFile(e.dataTransfer.files[0]));
   addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) useFile(f); });
 
-  // camera: framing guide + one-second smoothing
+  // ---------------------------------------------------------------- camera
+  // One frame is grabbed per tick and BOTH models get the same pixels. Each model keeps its
+  // own preprocessing (preprocess.js). Optional hand framing (handcrop.js) only chooses the
+  // region; it never changes a model. Live readouts are smoothed over ~1 s and say
+  // "Uncertain" instead of naming a letter until a prediction is confident AND steady.
   const guide = $('#guide'), guideText = $('#guideText');
-  function setGuide(state, hold = 0) {
+  const overlay = $('#overlay'), octx = overlay.getContext('2d');
+  const camCtl = $('#camCtl');
+  const opt = { frame: $('#optFrame'), flip: $('#optFlip'), tm: $('#optTM'), thr: $('#optThr'), diag: $('#optDiag') };
+  const grab = document.createElement('canvas'), gctx = grab.getContext('2d', { willReadFrequently: true });
+  const diagBox = $('#diag');
+  let camGen = 0, handState = 'unknown', lastFrame = null;
+
+  function setGuide(state, hold = 0, text) {
     guide.dataset.state = state;
     guide.style.setProperty('--hold', Math.min(1, hold).toFixed(3));
-    guideText.textContent = state === 'lock' ? 'Holding steady' : state === 'settle' ? 'Hold still…' : 'Fit your hand inside the corners';
+    guideText.textContent = text || (state === 'lock' ? 'Holding steady' : state === 'settle' ? 'Hold still…' : 'Show one hand to the camera');
   }
+  opt.thr.addEventListener('input', () => ($('#thrOut').textContent = Math.round(opt.thr.value * 100) + '%'));
+  opt.diag.addEventListener('change', () => { diagBox.hidden = !(opt.diag.checked && mode === 'camera'); });
+  for (const k of ['frame', 'flip', 'tm']) opt[k].addEventListener('change', () => { stab.mn.reset(); stab.tm.reset(); });
+  C.forEach((c) => $('#dLabel').insertAdjacentHTML('beforeend', `<option value="${c.name}">${c.name} ${c.glyph}</option>`));
 
-  const live = (() => {
-    const WINDOW = 1000, HOLD = 900, MIN_CONF = 0.5;
-    let buf = [], cand = -1, since = 0, shown = '';
-    const mean = (key) => {
-      const out = new Array(C.length).fill(0);
-      for (const r of buf) r[key].forEach((v, i) => (out[i] += v / buf.length));
-      return out;
-    };
-    function say(key, html, verdict) {
-      if (key === shown) return;
-      shown = key;
-      truth.innerHTML = `<span>${html}</span><span class="verdict">${verdict}</span>`;
-    }
+  // Rolling-window stabiliser for one model.
+  function stabiliser() {
+    // WINDOW: smoothing span. Slow devices still average at least MIN_FRAMES frames
+    // (up to MAX_SPAN ms old) so they can reach a decision.
+    const WINDOW = 1000, MAX_SPAN = 3000, HOLD = 600, MIN_FRAMES = 3, MIN_STABILITY = 0.6, RELEASE = 0.1;
+    let buf = [], cand = -1, since = 0, shown = -1;
     return {
-      reset() { buf = []; cand = -1; since = 0; shown = ''; },
-      push(r) {
-        const now = performance.now();
-        buf.push({ t: now, pm: r.pm, pt: r.pt });
-        buf = buf.filter((b) => now - b.t <= WINDOW);
-        const am = mean('pm'), at = mean('pt');
-        const km = render('mn', am, -1, r.msm), kt = render('tm', at, -1, r.mst);
-        // the two models vote together; the letter must win for HOLD ms to count as steady
-        const both = am.map((v, i) => (v + at[i]) / 2);
-        const k = argmax(both), conf = both[k];
-        if (conf < 0.35) { cand = -1; setGuide('search'); say('search', 'Looking for a sign. Hold one hand inside the corners, against a plain wall.', 'live'); return; }
+      reset() { buf = []; cand = -1; since = 0; shown = -1; },
+      push(p, now, thr) {
+        buf.push({ t: now, p, k: argmax(p) });
+        buf = buf.filter((b, i) => now - b.t <= WINDOW || (i >= buf.length - MIN_FRAMES && now - b.t <= MAX_SPAN));
+        const mean = new Array(C.length).fill(0);
+        for (const b of buf) b.p.forEach((v, i) => (mean[i] += v / buf.length));
+        const k = argmax(mean), conf = mean[k];
+        const stability = buf.filter((b) => b.k === k).length / buf.length;   // share of raw frames agreeing
         if (k !== cand) { cand = k; since = now; }
         const held = now - since;
-        const letter = (i) => `<b>${C[i].name} <bdi class="ur">${C[i].glyph}</bdi></b>`;
-        if (held < HOLD || conf < MIN_CONF) {
-          setGuide('settle', held / HOLD);
-          say('settle' + k, `Reading ${letter(k)}… hold still`, 'settling');
-          return;
-        }
-        setGuide('lock', 1);
-        if (km === kt) say('lock' + k, `${letter(k)}: both models agree`, `steady · ${Math.round(conf * 100)}%`);
-        else say(`lock${km}-${kt}`, `<span class="mn">MobileNetV2</span> says ${letter(km)}, <span class="tm">Teachable Machine</span> says ${letter(kt)}`, 'split decision');
+        // hysteresis: keep a shown letter while it stays on top and near the threshold
+        if (shown !== -1 && (k !== shown || conf < thr - RELEASE || stability < MIN_STABILITY - RELEASE)) shown = -1;
+        if (shown === -1 && buf.length >= MIN_FRAMES && conf >= thr && stability >= MIN_STABILITY && held >= HOLD) shown = k;
+        const top3 = mean.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
+        return { mean, k, conf, stability, held, hold: HOLD, shown, top3, n: buf.length };
       },
     };
-  })();
+  }
+  const stab = { mn: stabiliser(), tm: stabiliser() };
+
+  function renderLive(k, st, ms) {
+    const card = cards[k];
+    const uncertain = st.shown === -1;
+    render(k, st.mean, -1, ms, uncertain ? {
+      glyph: '?', name: `Uncertain<small>best guess ${C[st.k].name}, not yet confident</small>`,
+      conf: `${(st.conf * 100).toFixed(0)}%<small>below threshold or unsteady</small>`,
+    } : null);
+    card.classList.toggle('uncertain', uncertain);
+    const meta = $('.livemeta', card); meta.hidden = false;
+    meta.innerHTML =
+      `<span>Top 3: ${st.top3.map(([v, i]) => `${C[i].name} ${(v * 100).toFixed(0)}%`).join(' · ')}</span>` +
+      `<span class="stab">stability ${(st.stability * 100).toFixed(0)}%<i style="--s:${st.stability.toFixed(2)}"></i></span>` +
+      `<span>${ms.toFixed(1)} ms forward pass · smoothed over the last ${st.n} frame${st.n > 1 ? 's' : ''}</span>`;
+  }
+
+  // Map a box in grab-space (possibly mirrored) to the on-screen stage (video is shown mirrored, cover-fit).
+  function drawOverlay(box, vw, vh, mirrored, state) {
+    const r = overlay.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    overlay.width = Math.round(r.width * dpr); overlay.height = Math.round(r.height * dpr);
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+    if (!box) return;
+    const s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2;
+    const rawX = mirrored ? vw - box.x - box.w : box.x;               // back to camera pixels
+    const left = r.width - (ox + (rawX + box.w) * s);                 // screen shows the mirror image
+    octx.save(); octx.scale(dpr, dpr);
+    octx.setLineDash([7, 5]); octx.lineWidth = 2;
+    octx.strokeStyle = state === 'ok' ? 'rgba(255,255,255,.95)' : 'rgba(255,190,120,.95)';
+    octx.strokeRect(left, oy + box.y * s, box.w * s, box.h * s);
+    octx.restore();
+  }
+
+  async function runModels(px, wantDiag) {
+    const m = await loadModels();
+    const prepTM = opt.tm.value === 'native' ? PSLPre.forTeachableMachineNative : PSLPre.forTeachableMachine;
+    const out = {};
+    for (const [k, prep] of [['mn', PSLPre.forMobileNetV2], ['tm', prepTM]]) {
+      const x = prep(px); x.dataSync();
+      let diag = null;
+      if (wantDiag) {
+        const [mn, mx] = tf.tidy(() => [x.min().dataSync()[0], x.max().dataSync()[0]]);
+        diag = { img: PSLPre.inputToImageData(x), shape: x.shape, dtype: x.dtype, min: mn, max: mx };
+      }
+      const t0 = performance.now();
+      const y = m[k].predict(x); const p = Array.from(y.dataSync());
+      const ms = performance.now() - t0; tf.dispose([x, y]);
+      lat[k].push(ms); if (lat[k].length > 40) lat[k].shift();
+      out[k] = { p, ms, diag };
+    }
+    updateLiveLatency();
+    return out;
+  }
+
+  const letter = (i) => `<b>${C[i].name} <bdi class="ur">${C[i].glyph}</bdi></b>`;
+  const dlog = [];
+  let prevRaw = { mn: -1, tm: -1 };
+
+  async function frameTick(gen) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    const t0 = performance.now();
+    if (grab.width !== vw || grab.height !== vh) { grab.width = vw; grab.height = vh; }
+    gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.drawImage(video, 0, 0, vw, vh);   // raw camera pixels
+
+    let det = null, dms = 0;
+    const useHand = opt.frame.value === 'hand' && handState !== 'failed';
+    if (useHand) {
+      const d0 = performance.now();
+      try { det = await PSLHand.detect(grab, d0); handState = 'ok'; }
+      catch (e) { console.error(e); handState = 'failed'; setStatus('Hand finder could not start on this device; using the whole camera view.', false); }
+      dms = performance.now() - d0;
+      if (gen !== camGen) return;
+    }
+    // Orientation. MediaPipe labels 123 of the 124 test photos "Right" (validation/summary.json),
+    // so "auto" flips the frame when it sees a "Left" hand. Without a detection it assumes the
+    // common case, a right hand in front of a selfie camera, which needs the mirror image.
+    const f = opt.flip.value;
+    const mirrored = f === 'mirror' || (f === 'auto' && (det ? det.handedness === 'Left' : true));
+    if (mirrored) { gctx.setTransform(-1, 0, 0, 1, vw, 0); gctx.drawImage(video, 0, 0, vw, vh); gctx.setTransform(1, 0, 0, 1, 0, 0); }
+    if (det && mirrored) det.box = { ...det.box, x: vw - det.box.x - det.box.w };
+
+    let crop, feedback = 'ok', hint = '';
+    if (useHand && handState === 'ok') {
+      if (!det) {
+        stab.mn.reset(); stab.tm.reset(); drawOverlay(null, vw, vh, mirrored);
+        setGuide('search', 0, 'No hand found');
+        truth.innerHTML = '<span>No hand found. Hold one hand up, palm or back towards the camera, with your wrist in view.</span><span class="verdict">searching</span>';
+        for (const k of ['mn', 'tm']) { cards[k].classList.add('uncertain'); }
+        if (opt.diag.checked) diagShow({ vw, vh, mirrored, det, crop: null, dms, t0 });
+        return;
+      }
+      crop = PSLHand.cropFor(det, vw, vh);
+      const side = Math.max(det.box.w, det.box.h);
+      if (side < 0.18 * Math.min(vw, vh)) { feedback = 'far'; hint = 'Move your hand closer to the camera'; }
+      else if (crop.shrunk > 0.15) { feedback = 'edge'; hint = 'Move your hand towards the centre / a little further back'; }
+    } else {
+      const want = 3 / 4; let w = vw, h = vh;   // the stage is 3:4 cover-fit: classify the visible region
+      if (vw / vh > want) w = Math.round(vh * want); else h = Math.round(vw / want);
+      crop = { x: Math.round((vw - w) / 2), y: Math.round((vh - h) / 2), w, h, shrunk: 0 };
+      hint = 'Fill most of the view with your hand';
+    }
+    drawOverlay(crop, vw, vh, mirrored, feedback);
+    const px = gctx.getImageData(crop.x, crop.y, crop.w, crop.h);
+    lastFrame = { px, crop, mirrored, vw, vh, det };
+    const pre = performance.now() - t0 - dms;
+    const r = await runModels(px, opt.diag.checked);
+    if (gen !== camGen) return;
+
+    const now = performance.now(), thr = +opt.thr.value;
+    const sm = stab.mn.push(r.mn.p, now, thr), st = stab.tm.push(r.tm.p, now, thr);
+    renderLive('mn', sm, r.mn.ms); renderLive('tm', st, r.tm.ms);
+    lastFrame.r = r; lastFrame.sm = sm; lastFrame.st = st;
+
+    const anyShown = sm.shown !== -1 || st.shown !== -1;
+    const lead = sm.conf >= st.conf ? sm : st;
+    if (feedback !== 'ok') setGuide('search', 0, hint);
+    else if (anyShown) setGuide('lock', 1);
+    else setGuide('settle', Math.min(lead.held / lead.hold, 1));
+    if (sm.shown !== -1 && st.shown !== -1) {
+      truth.innerHTML = sm.shown === st.shown
+        ? `<span>${letter(sm.shown)}: both models agree</span><span class="verdict">steady</span>`
+        : `<span><span class="mn">MobileNetV2</span> says ${letter(sm.shown)}, <span class="tm">Teachable Machine</span> says ${letter(st.shown)}</span><span class="verdict">split decision</span>`;
+    } else if (anyShown) {
+      const [who, s, other] = sm.shown !== -1 ? ['<span class="mn">MobileNetV2</span>', sm, 'Teachable Machine'] : ['<span class="tm">Teachable Machine</span>', st, 'MobileNetV2'];
+      truth.innerHTML = `<span>${who} reads ${letter(s.shown)}; ${other} is uncertain</span><span class="verdict">partial</span>`;
+    } else {
+      truth.innerHTML = `<span>${hint && feedback !== 'ok' ? hint + '. ' : ''}Uncertain: hold the sign still${feedback === 'ok' ? '' : ''}.</span><span class="verdict">uncertain</span>`;
+    }
+    for (const k of ['mn', 'tm']) {
+      const raw = argmax(r[k].p);
+      if (raw !== prevRaw[k]) { dlog.unshift(`${(now / 1000).toFixed(1)}s ${k === 'mn' ? 'MNV2' : 'TM  '} raw top-1 → ${C[raw].name} (${(r[k].p[raw] * 100).toFixed(0)}%)`); prevRaw[k] = raw; }
+    }
+    dlog.length = Math.min(dlog.length, 40);
+    if (opt.diag.checked) diagShow({ vw, vh, mirrored, det, crop, dms, pre, t0, r, sm, st });
+  }
+
+  function fit(canvas, img) {   // draw ImageData into a canvas (letterboxed to its size)
+    const c = canvas.getContext('2d');
+    const tmp = document.createElement('canvas'); tmp.width = img.width; tmp.height = img.height;
+    tmp.getContext('2d').putImageData(img, 0, 0);
+    if (canvas.id === 'dMN' || canvas.id === 'dTM') { c.putImageData(img, 0, 0); return; }
+    const S = 320; canvas.width = S; canvas.height = S;
+    const s = Math.min(S / img.width, S / img.height);
+    c.fillStyle = '#f3f1ea'; c.fillRect(0, 0, S, S);
+    c.drawImage(tmp, (S - img.width * s) / 2, (S - img.height * s) / 2, img.width * s, img.height * s);
+    return { s, ox: (S - img.width * s) / 2, oy: (S - img.height * s) / 2 };
+  }
+  function diagShow(d) {
+    const raw = gctx.getImageData(0, 0, d.vw, d.vh);
+    const g = fit($('#dRaw'), raw);
+    if (d.crop) {
+      const c = $('#dRaw').getContext('2d'); c.setLineDash([5, 4]); c.strokeStyle = '#c96442'; c.lineWidth = 2;
+      c.strokeRect(g.ox + d.crop.x * g.s, g.oy + d.crop.y * g.s, d.crop.w * g.s, d.crop.h * g.s);
+    }
+    $('#dRawCap').textContent = `frame ${d.vw}×${d.vh} · ${d.mirrored ? 'mirrored' : 'raw orientation'}`;
+    if (!d.r) { $('#dInfo').textContent = `no hand detected (detector ${d.dms.toFixed(1)} ms)`; return; }
+    fit($('#dCrop'), lastFrame.px);
+    $('#dCropCap').textContent = `region ${d.crop.w}×${d.crop.h} at (${d.crop.x},${d.crop.y})`;
+    fit($('#dMN'), d.r.mn.diag.img); fit($('#dTM'), d.r.tm.diag.img);
+    const s = (x) => `${JSON.stringify(x.shape)} ${x.dtype}, min ${x.min.toFixed(3)}, max ${x.max.toFixed(3)}`;
+    $('#dMNCap').textContent = 'MobileNetV2 input: stretch, bilinear, /127.5−1';
+    $('#dTMCap').textContent = `TM input: ${opt.tm.value === 'native' ? 'centre square, bicubic' : 'stretch, bicubic'}, /127.5−1`;
+    $('#dInfo').textContent = [
+      `backend        ${tf.getBackend()}`,
+      `framing        ${opt.frame.value}${handState === 'failed' ? ' (hand finder failed → whole view)' : ''}`,
+      `hand           ${d.det ? `${d.det.handedness} ${(d.det.score ?? 0).toFixed(2)}, box ${Math.round(d.det.box.w)}×${Math.round(d.det.box.h)}` : '—'}`,
+      `MNV2 input     ${s(d.r.mn.diag)}`,
+      `TM input       ${s(d.r.tm.diag)}`,
+      `channel order  RGB (canvas RGBA, alpha dropped)`,
+      `hand finder    ${d.dms.toFixed(1)} ms`,
+      `crop+read      ${d.pre.toFixed(1)} ms`,
+      `MNV2 forward   ${d.r.mn.ms.toFixed(1)} ms`,
+      `TM forward     ${d.r.tm.ms.toFixed(1)} ms (incl. JS bicubic resize before)`,
+      `threshold      ${Math.round(opt.thr.value * 100)}%`,
+    ].join('\n');
+    $('#dProbs').textContent = 'idx class    MNV2 raw  smooth | TM raw  smooth\n' + C.map((c, i) =>
+      `${String(i).padStart(2)}  ${c.name.padEnd(5)} ${(d.r.mn.p[i] * 100).toFixed(1).padStart(6)}% ${(d.sm.mean[i] * 100).toFixed(1).padStart(6)}% | ${(d.r.tm.p[i] * 100).toFixed(1).padStart(5)}% ${(d.st.mean[i] * 100).toFixed(1).padStart(6)}%`).join('\n');
+    $('#dLog').textContent = 'top-1 changes (newest first)\n' + dlog.join('\n');
+  }
+
+  let consented = false;
+  $('#dSave').addEventListener('click', async () => {
+    if (!lastFrame || !lastFrame.r) { alert('No classified frame yet.'); return; }
+    if (!consented && !confirm('Save the current camera frame and the region the models saw as image files on this device? Nothing is uploaded.')) return;
+    consented = true;
+    const lab = $('#dLabel').value || 'unlabelled', ts = new Date().toISOString().replace(/[:.]/g, '-');
+    const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    const png = (img) => new Promise((res) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0); c.toBlob(res, 'image/png'); });
+    const f = lastFrame;
+    dl(await png(f.px), `psl-${ts}-region-${lab}.png`);
+    dl(await png(gctx.getImageData(0, 0, f.vw, f.vh)), `psl-${ts}-frame-${lab}.png`);
+    dl(new Blob([JSON.stringify({ label: lab === 'unlabelled' ? null : lab, classes: C.map((c) => c.name), mirrored: f.mirrored, crop: f.crop, frame: [f.vw, f.vh],
+      settings: { framing: opt.frame.value, orientation: opt.flip.value, tmInput: opt.tm.value, threshold: +opt.thr.value }, backend: tf.getBackend(),
+      mn: f.r.mn.p, tm: f.r.tm.p, mnSmoothed: f.sm.mean, tmSmoothed: f.st.mean }, null, 1)], { type: 'application/json' }), `psl-${ts}-outputs-${lab}.json`);
+  });
 
   async function startCamera() {
-    stageImg.hidden = true; dropHint.hidden = true;
-    truth.innerHTML = '<span>Hold one hand up against a plain wall and sign a letter.</span><span class="verdict">live</span>';
+    const gen = ++camGen;
+    stageImg.hidden = true; dropHint.hidden = true; camCtl.hidden = false;
+    diagBox.hidden = !opt.diag.checked;
+    truth.innerHTML = '<span>Starting the camera…</span><span class="verdict">live</span>';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      truth.innerHTML = '<span>This browser cannot use a camera here (it needs https or localhost). Try Upload instead.</span>'; return;
+    }
+    let stream;
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' }, audio: false });
     } catch (e) {
-      truth.innerHTML = '<span>Camera unavailable or permission denied. Try Upload instead.</span>';
+      const why = e && e.name === 'NotAllowedError' ? 'Camera permission was denied.' : e && e.name === 'NotFoundError' ? 'No camera was found.' : e && e.name === 'NotReadableError' ? 'The camera is in use by another app.' : 'The camera could not start.';
+      truth.innerHTML = `<span>${why} Try Upload instead.</span>`;
       return;
     }
-    if (mode !== 'camera') { stopCamera(); return; }
-    video.srcObject = camStream; video.hidden = false; await video.play();
-    guide.hidden = false; setGuide('search');
+    if (gen !== camGen || mode !== 'camera') { stream.getTracks().forEach((t) => t.stop()); return; }
+    camStream = stream;
+    video.srcObject = stream; video.hidden = false; overlay.hidden = false;
+    try { await video.play(); } catch (e) { /* autoplay with muted video normally succeeds */ }
+    guide.hidden = false; setGuide('search', 0, 'Loading the models…');
     await loadModels();
-    live.reset();
-    const tick = async () => {
-      if (mode !== 'camera' || !camStream) return;
-      const vw = video.videoWidth, vh = video.videoHeight;
-      if (vw && vh) {
-        // the stage is 3:4, object-fit: cover; classify exactly the visible region
-        const want = 3 / 4; let w = vw, h = vh;
-        if (vw / vh > want) w = Math.round(vh * want); else h = Math.round(vw / want);
-        const r = await classify(video, { crop: { x: Math.round((vw - w) / 2), y: Math.round((vh - h) / 2), w, h }, raw: true });
-        if (mode === 'camera') live.push(r);
-      }
-      camTimer = setTimeout(tick, 120);
+    if (opt.frame.value === 'hand' && handState !== 'failed') {
+      setGuide('search', 0, 'Loading the hand finder…');
+      try { await PSLHand.load('VIDEO'); } catch (e) { console.error(e); handState = 'failed'; setStatus('Hand finder unavailable; using the whole camera view.', false); }
+    }
+    stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 };
+    setTMNote();
+    const loop = async () => {
+      if (gen !== camGen || !camStream) return;
+      const t = performance.now();
+      try { await frameTick(gen); } catch (e) { console.error(e); }
+      if (gen !== camGen) return;
+      camTimer = setTimeout(loop, Math.max(30, 110 - (performance.now() - t)));   // ≈9 fps when the device keeps up
     };
-    tick();
+    loop();
   }
+  function setTMNote() {
+    $('.prepnote', cards.tm).textContent = mode === 'camera' && opt.tm.value === 'native' ? 'input 224 × 224, centre square, bicubic' : 'input 224 × 224, bicubic';
+  }
+  opt.tm.addEventListener('change', setTMNote);
   function stopCamera() {
+    camGen++;
     clearTimeout(camTimer);
     if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
-    video.hidden = true; guide.hidden = true;
+    video.srcObject = null;
+    video.hidden = true; guide.hidden = true; overlay.hidden = true; camCtl.hidden = true; diagBox.hidden = true;
+    for (const k of ['mn', 'tm']) { cards[k].classList.remove('uncertain'); $('.livemeta', cards[k]).hidden = true; }
+    setTMNote();
   }
+  // release the camera when the tab is hidden; resume when it comes back
+  document.addEventListener('visibilitychange', () => {
+    if (mode !== 'camera') return;
+    if (document.hidden) stopCamera(); else startCamera();
+  });
+  addEventListener('pagehide', () => stopCamera());
 
   // ================================================================ tie dots
   const tip = $('#tip');

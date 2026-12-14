@@ -435,3 +435,40 @@ footer.site .sig svg { width: 18px; height: 18px; color: var(--clay); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
 }
+
+/* ---------------- live camera: hand box, controls, per-model live readout, diagnostics */
+.stage canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.camctl { display: grid; gap: 10px; margin-top: 14px; padding: 16px 18px; border-radius: 14px; background: var(--paper-2); font-size: 13px; color: var(--ink-2); }
+.camctl[hidden] { display: none; }
+.camctl label { display: grid; gap: 4px; font-weight: 500; }
+.camctl label.chk { display: flex; align-items: center; gap: 8px; }
+.camctl select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--rule-2); background: #fff; color: var(--ink); max-width: 100%; }
+.camctl input[type=range] { accent-color: var(--clay); width: 100%; }
+.camctl output { font: 500 12px var(--mono); color: var(--clay); margin-left: 6px; }
+.camctl .tips, .camctl .note { margin: 0; line-height: 1.5; }
+.camctl .note { color: var(--muted); font-size: 12px; }
+.model .livemeta { margin-top: 14px; display: grid; gap: 6px; font: 400 12px/1.5 var(--mono); color: var(--ink-2); }
+.model .livemeta[hidden] { display: none; }
+.model .livemeta .stab { display: flex; align-items: center; gap: 8px; }
+.model .livemeta .stab i { flex: 1; height: 4px; border-radius: 2px; background: var(--rule); position: relative; overflow: hidden; }
+.model .livemeta .stab i::after { content: ""; position: absolute; inset: 0; width: calc(var(--s, 0) * 100%); background: currentColor; transition: width .2s; }
+.model.mnc .livemeta .stab { color: var(--clay); } .model.tmc .livemeta .stab { color: var(--olive); }
+.model.uncertain .top .name, .model.uncertain .top .g { opacity: .55; }
+.diag { margin-top: 28px; padding: 22px 24px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+.diag[hidden] { display: none; }
+.diag header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.diag header span { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.diag-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.diag figure { margin: 0; }
+.diag canvas { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: var(--paper-2); border-radius: 8px; display: block; }
+.diag figcaption { font: 400 11px/1.4 var(--mono); color: var(--muted); margin-top: 6px; }
+.diag-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.diag pre { margin: 0; padding: 12px; border-radius: 8px; background: var(--paper-2); font: 400 11px/1.5 var(--mono); white-space: pre-wrap; max-height: 260px; overflow: auto; }
+.diag-save { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+.diag-save label { display: grid; gap: 4px; color: var(--ink-2); font-weight: 500; }
+.diag-save select, .diag-save button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--rule-2); background: #fff; color: var(--ink); }
+.diag-save button { background: var(--ink); color: #fff; border-color: var(--ink); cursor: pointer; }
+@media (max-width: 760px) {
+  .diag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diag-cols { grid-template-columns: 1fr; }
+}

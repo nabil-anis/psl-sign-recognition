@@ -6,7 +6,16 @@
 //                      (half-pixel centres, no antialias); the model's own
 //                      TFOpLambda layers did (x / 127.5) - 1, which we do here.
 //
-// Both return a [1, 224, 224, 3] float32 tensor. `source` is anything tf.browser.fromPixels
+//  Teachable Machine, native: what Teachable Machine itself does when it captures training
+//                      samples and predicts (@teachablemachine/image cropTo/cropTensor):
+//                      centre square crop, resize, scale to [-1, 1]. Its Keras export
+//                      snippet does the same (ImageOps.fit). Used for the live camera.
+//
+// Every model gets RGB (canvas ImageData is RGBA; alpha is dropped), NHWC, float32.
+// Each model has its own function; nothing is normalised twice (the converted MobileNetV2
+// graph has no preprocessing layers left, see tools/convert.html).
+//
+// All return a [1, 224, 224, 3] float32 tensor. `source` is anything tf.browser.fromPixels
 // accepts, or an ImageData.
 
 (function (global) {
@@ -99,11 +108,33 @@
     return tf.tidy(() => tf.tensor3d(rgb, [SIZE, SIZE, 3], 'int32').toFloat().div(127.5).sub(1).expandDims(0));
   }
 
+  function centreSquare(img) {           // img: ImageData -> centre square ImageData
+    const s = Math.min(img.width, img.height);
+    if (img.width === img.height) return img;
+    const x0 = Math.floor((img.width - s) / 2), y0 = Math.floor((img.height - s) / 2);
+    const out = new ImageData(s, s);
+    for (let y = 0; y < s; y++) out.data.set(img.data.subarray(((y + y0) * img.width + x0) * 4, ((y + y0) * img.width + x0 + s) * 4), y * s * 4);
+    return out;
+  }
+
+  function forTeachableMachineNative(img) {
+    return forTeachableMachine(centreSquare(img));
+  }
+
+  // [1,224,224,3] model input in [-1,1] -> ImageData, so the diagnostic panel can show
+  // exactly what a model received.
+  function inputToImageData(x) {
+    const d = tf.tidy(() => x.squeeze(0).add(1).mul(127.5).clipByValue(0, 255).round().toInt().dataSync());
+    const out = new ImageData(SIZE, SIZE);
+    for (let i = 0, j = 0; i < d.length; i += 3, j += 4) { out.data[j] = d[i]; out.data[j + 1] = d[i + 1]; out.data[j + 2] = d[i + 2]; out.data[j + 3] = 255; }
+    return out;
+  }
+
   function forMobileNetV2(img) {          // img: ImageData
     return tf.tidy(() => tf.image
       .resizeBilinear(tf.browser.fromPixels(img).toFloat(), [SIZE, SIZE], false, true)
       .div(127.5).sub(1).expandDims(0));
   }
 
-  global.PSLPre = { pixels, pilResize, forTeachableMachine, forMobileNetV2, SIZE };
+  global.PSLPre = { pixels, pilResize, centreSquare, forTeachableMachine, forTeachableMachineNative, forMobileNetV2, inputToImageData, SIZE };
 })(window);
