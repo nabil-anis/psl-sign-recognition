@@ -52,6 +52,10 @@ Open http://localhost:8765/tools/convert.html and click **Convert + verify**. It
 
 The camera tab grabs one frame at a time and gives the same pixels to both models. By default it finds the hand with MediaPipe and classifies a region framed like the dataset photos (hand filling most of a portrait frame). "Fixed: whole camera view" restores the old behaviour. Each model's readout is averaged over about one second and says **Uncertain** until the averaged confidence passes the threshold and the top letter has held steady. Tick "Show diagnostic panel" to see the exact model inputs, their value ranges, raw and smoothed probabilities, timings, and to save a labelled frame to your computer.
 
+## Live scores
+
+Predictions, confidences and timings are always computed live. In **Results**, "Run all 124 test images now" re-scores the test set in the browser and switches every chart (metrics, per-letter, confusion matrices, McNemar) from the published figures to the live run. In **Camera** and **Upload**, choose the letter you are showing to get a running per-model score for your own signs.
+
 ## Validation
 
 ```

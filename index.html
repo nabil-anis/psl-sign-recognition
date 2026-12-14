@@ -143,9 +143,20 @@
             </select></label>
           <label>Confidence threshold <output id="thrOut">60%</output>
             <input type="range" id="optThr" min="0.3" max="0.95" step="0.05" value="0.6"></label>
+          <label>Letter I'm signing (to score the models live)
+            <select id="camTarget" class="letterSel"><option value="">— not scoring —</option></select></label>
           <label class="chk"><input type="checkbox" id="optDiag"> Show diagnostic panel</label>
           <p class="note">Camera pipeline v3 (hand framing, auto exposure, noise-robust resize). If you don't see this line, reload the page: your browser is showing a cached copy.</p>
           <p class="note">Confidence is the model's own softmax score, averaged over the last second. It is not accuracy, and the threshold does not make a model more accurate: it only decides when the page says “Uncertain” instead of naming a letter.</p>
+        </div>
+        <div class="uplab" id="upLab" hidden>
+          <label>This image shows
+            <select id="upTarget" class="letterSel"><option value="">— unknown, don't score —</option></select></label>
+        </div>
+        <div class="scorecard" id="score" hidden>
+          <header><b>Your session score</b><button id="scoreReset">Reset</button></header>
+          <div id="scoreBody"></div>
+          <p class="note">Counts only signs and uploads where you said which letter it was. On camera, a model scores one attempt each time it commits to a letter; per-frame accuracy counts every classified frame.</p>
         </div>
         <div class="status busy" id="status"><svg class="spark"><use href="#spark"/></svg><span>Waiting to load the models (11.6 MB)…</span></div>
       </div>
@@ -196,16 +207,21 @@
   <div class="wrap">
     <div class="tie">
       <div>
+        <div class="srcbar rv" id="srcbar">
+          <div class="seg-ctl" id="srcCtl"><span class="pill"></span><button class="on" data-s="pub">Published</button><button data-s="live">Live, this browser</button></div>
+          <button class="runbtn" id="runTest">Run all 124 test images now</button>
+          <p class="srcnote" id="srcNote">Published figures: the original Python evaluation on the 124 full-resolution test images. Press the button to recompute every chart on this page with both models running in your browser.</p>
+        </div>
         <span class="eyebrow rv">The headline</span>
         <h2 class="rv" style="--d:1">A dead heat,<br><em>for different reasons.</em></h2>
-        <p class="lede rv" style="--d:2;margin-top:24px">Each model got 106 of the 124 test images right. They didn't get the same ones wrong, though. Each dot is one test photograph, grouped by which model got it right.</p>
+        <p class="lede rv" style="--d:2;margin-top:24px"><span id="tieLede">Each model got 106 of the 124 test images right.</span> They didn't get the same ones wrong, though. Each dot is one test photograph, grouped by which model got it right.</p>
         <div class="legend rv" style="--d:3">
-          <div><i style="background:var(--ink-2)"></i>Both models correct<b data-count="96">0</b></div>
-          <div><i style="background:var(--clay)"></i>Only MobileNetV2 correct<b data-count="10">0</b></div>
-          <div><i style="background:var(--olive)"></i>Only Teachable Machine correct<b data-count="10">0</b></div>
-          <div><i style="background:var(--rule-2)"></i>Both wrong<b data-count="8">0</b></div>
+          <div><i style="background:var(--ink-2)"></i>Both models correct<b data-count="96" id="lgBoth">0</b></div>
+          <div><i style="background:var(--clay)"></i>Only MobileNetV2 correct<b data-count="10" id="lgMN">0</b></div>
+          <div><i style="background:var(--olive)"></i>Only Teachable Machine correct<b data-count="10" id="lgTM">0</b></div>
+          <div><i style="background:var(--rule-2)"></i>Both wrong<b data-count="8" id="lgNo">0</b></div>
         </div>
-        <p class="quote rv" style="--d:4">Ten wins each among the twenty images where they disagree, so McNemar's exact test gives p&nbsp;=&nbsp;1.00. On this data, neither model is measurably better.</p>
+        <p class="quote rv" style="--d:4" id="tieQuote">Ten wins each among the twenty images where they disagree, so McNemar's exact test gives p&nbsp;=&nbsp;1.00. On this data, neither model is measurably better.</p>
       </div>
       <div class="dots rv" id="dots"><svg viewBox="0 0 440 440"></svg></div>
     </div>
@@ -226,6 +242,7 @@
     </div>
     <div class="letters">
       <div>
+        <p class="srcnote live-tag" data-src-tag>Published figures</p>
         <div class="seg-ctl" id="metricCtl"><span class="pill"></span><button class="on" data-k="2">F1</button><button data-k="0">Precision</button><button data-k="1">Recall</button></div>
         <div class="dumb rv" id="dumb"></div>
       </div>
@@ -253,6 +270,7 @@
     </div>
     <div class="cm-wrap">
       <div>
+        <p class="srcnote live-tag" data-src-tag>Published figures</p>
         <div class="seg-ctl" id="cmCtl"><span class="pill"></span><button class="on" data-m="mn">MobileNetV2</button><button data-m="tm">Teachable Machine</button></div>
         <div class="cm rv" id="cm"></div>
       </div>

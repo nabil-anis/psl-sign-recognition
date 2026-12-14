@@ -199,3 +199,16 @@ Measured with the real browser code on the 124 test photos, drawn 480 px tall an
 * Noise is only partly recovered. Very dim, grainy video remains a limitation of models trained on clean phone photos.
 
 The page also warns "Too dark: add light in front of you" when the region's luminance is below 60/255, shows the brightness and the applied gain in the diagnostic panel, and shows a "Camera pipeline v3" line so you can confirm you're not on a cached copy.
+
+## 11. Follow-up: "the accuracy scores are static"
+
+Before this change, the predictions, confidences and per-image timings in the demo were already computed live. The accuracy figures in the Results sections (headline, metric grid, per-letter chart, confusion matrices, McNemar) were fixed numbers copied from the research CSVs. Accuracy needs ground truth, so it is now computed live where the page has one:
+
+* **Results → "Run all 124 test images now".** Both models score every bundled test image in the browser using the research-protocol preprocessing. Every Results chart then switches to "Live, this browser"; switch back to "Published" for the paper's figures.
+  * The metric code (`computeStats` in `js/app.js`) was checked against the published files: from the stored per-image predictions it reproduces accuracy, macro precision/recall/F1, weighted F1, both confusion matrices and the McNemar counts exactly (per-class values within rounding, 0.0005).
+  * A live run in headless Chromium gave MobileNetV2 105/124 and Teachable Machine 104/124 on the 360 px copies, matching §4.
+* **Session score (Camera and Upload).** You say which letter you are showing.
+  * Upload: each image is scored once (relabelling corrects the count).
+  * Camera: every classified frame is scored (per-frame top-1), plus one attempt each time a model commits to a letter, with a per-letter breakdown.
+
+The published efficiency figures (NVIDIA T4) remain the research benchmark; the line under them shows this device's measured latency.

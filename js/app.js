@@ -206,6 +206,7 @@
     const ti = meta ? idxOf(meta.label) : -1;
     const a = render('mn', pm, ti, msm), b = render('tm', pt, ti, mst);
     if (!quiet) showVerdict(meta, a, b);
+    return { pm, pt, mnTop: a, tmTop: b };
   }
 
   function showVerdict(meta, mnTop, tmTop) {
@@ -232,7 +233,10 @@
     const img = stageImg;
     img.onload = async () => {
       img.hidden = false; scanFx();
-      try { await classify(img, { meta }); } finally { stage.classList.remove('loading'); }
+      try {
+        const r = await classify(img, { meta });
+        if (!meta && mode === 'upload' && r) { lastUpload = { ...r, scored: false }; scoreUpload(); }
+      } finally { stage.classList.remove('loading'); }
     };
     img.src = src;
   }
@@ -270,6 +274,9 @@
   segmented($('#srcTabs'), (b) => setMode(b.dataset.src));
   function setMode(m) {
     mode = m;
+    upLab.hidden = m !== 'upload';
+    if (m !== 'upload') lastUpload = null;
+    drawScore();
     samplesBox.style.display = m === 'samples' ? '' : 'none';
     if (m !== 'camera') stopCamera();
     if (m === 'upload') { stageImg.hidden = true; dropHint.hidden = false; truth.innerHTML = '<span>Drop, paste or choose a photo of a hand sign.</span>'; }
@@ -288,6 +295,58 @@
   ['dragleave', 'drop'].forEach((t) => stage.addEventListener(t, (e) => { e.preventDefault(); stage.classList.remove('dragging'); }));
   stage.addEventListener('drop', (e) => e.dataTransfer.files[0] && useFile(e.dataTransfer.files[0]));
   addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) useFile(f); });
+
+  // ---------------------------------------------------------------- session score
+  // Live accuracy for the visitor's own signs: only counted when they say which letter it is.
+  const scoreBox = $('#score'), upLab = $('#upLab');
+  $$('.letterSel').forEach((s) => C.forEach((c) => s.insertAdjacentHTML('beforeend', `<option value="${c.name}">${c.name} ${c.glyph}</option>`)));
+  const blank = () => ({ tm: { n: 0, ok: 0 }, mn: { n: 0, ok: 0 } });
+  let score = { commit: blank(), frame: blank(), upload: blank(), perLetter: {} };
+  let lastUpload = null;
+  const pct = (o) => (o.n ? `${o.ok}/${o.n} <small>(${Math.round((100 * o.ok) / o.n)}%)</small>` : '—');
+  function drawScore() {
+    const rows = [['Camera, committed letters', score.commit], ['Camera, every frame', score.frame], ['Uploads', score.upload]];
+    let html = '<table><tr><th></th><th class="mn">MobileNetV2</th><th class="tm">Teachable M.</th></tr>' +
+      rows.map(([k, o]) => `<tr><td>${k}</td><td>${pct(o.mn)}</td><td>${pct(o.tm)}</td></tr>`).join('');
+    const letters = Object.keys(score.perLetter);
+    if (letters.length) html += letters.map((l) => `<tr><td>&nbsp;&nbsp;${l} <bdi class="ur">${C[idxOf(l)].glyph}</bdi>, frames</td><td>${pct(score.perLetter[l].mn)}</td><td>${pct(score.perLetter[l].tm)}</td></tr>`).join('');
+    $('#scoreBody').innerHTML = html + '</table>';
+    const any = ['commit', 'frame', 'upload'].some((k) => score[k].mn.n);
+    scoreBox.hidden = !(any || mode === 'camera' || mode === 'upload');
+  }
+  $('#scoreReset').addEventListener('click', () => { score = { commit: blank(), frame: blank(), upload: blank(), perLetter: {} }; if (lastUpload) lastUpload.scored = false; drawScore(); });
+  function scoreFrame(target, raw, shownNow) {      // camera: one classified frame
+    if (target < 0) return;
+    const name = C[target].name;
+    const pl = (score.perLetter[name] = score.perLetter[name] || blank());
+    for (const k of ['mn', 'tm']) {
+      score.frame[k].n++; pl[k].n++;
+      if (raw[k] === target) { score.frame[k].ok++; pl[k].ok++; }
+      if (shownNow[k] !== -1) { score.commit[k].n++; if (shownNow[k] === target) score.commit[k].ok++; }
+    }
+    drawScore();
+  }
+  function scoreUpload() {
+    const ti = idxOf($('#upTarget').value);
+    if (!lastUpload || ti < 0) return;
+    if (!lastUpload.scored) {
+      for (const [k, top] of [['mn', lastUpload.mnTop], ['tm', lastUpload.tmTop]]) { score.upload[k].n++; if (top === ti) score.upload[k].ok++; }
+      lastUpload.scored = true; lastUpload.label = ti; drawScore();
+    }
+    render('mn', lastUpload.pm, ti, lat.mn.at(-1) || 0); render('tm', lastUpload.pt, ti, lat.tm.at(-1) || 0);
+    const okM = lastUpload.mnTop === ti, okT = lastUpload.tmTop === ti;
+    const v = okM && okT ? 'both correct' : okM ? 'only MobileNetV2 correct' : okT ? 'only Teachable Machine correct' : 'both wrong';
+    truth.innerHTML = `<span>You said: <b>${C[ti].name} <bdi class="ur">${C[ti].glyph}</bdi></b> · MobileNetV2 read ${C[lastUpload.mnTop].name}, Teachable Machine read ${C[lastUpload.tmTop].name}</span><span class="verdict">${v}</span>`;
+  }
+  $('#upTarget').addEventListener('change', () => {
+    if (lastUpload && lastUpload.scored) {   // relabelling an already-counted upload: undo its count first
+      const old = lastUpload.label;
+      if (old >= 0) for (const [k, top] of [['mn', lastUpload.mnTop], ['tm', lastUpload.tmTop]]) { score.upload[k].n--; if (top === old) score.upload[k].ok--; }
+      lastUpload.scored = false;
+    }
+    scoreUpload();
+    if (lastUpload) lastUpload.label = idxOf($('#upTarget').value);
+  });
 
   // ---------------------------------------------------------------- camera
   // One frame is grabbed per tick and BOTH models get the same pixels. Each model keeps its
@@ -394,7 +453,8 @@
 
   const letter = (i) => `<b>${C[i].name} <bdi class="ur">${C[i].glyph}</bdi></b>`;
   const dlog = [];
-  let prevRaw = { mn: -1, tm: -1 };
+  let prevRaw = { mn: -1, tm: -1 }, prevShown = { mn: -1, tm: -1 };
+  $('#camTarget').addEventListener('change', () => { prevShown = { mn: -1, tm: -1 }; stab.mn.reset(); stab.tm.reset(); });
 
   async function frameTick(gen) {
     const vw = video.videoWidth, vh = video.videoHeight;
@@ -455,6 +515,10 @@
 
     const now = performance.now(), thr = +opt.thr.value;
     const sm = stab.mn.push(r.mn.p, now, thr), st = stab.tm.push(r.tm.p, now, thr);
+    // session score: per-frame top-1, and one attempt each time a model commits to a new letter
+    const commit = {};
+    for (const [k, s] of [['mn', sm], ['tm', st]]) { commit[k] = s.shown !== -1 && s.shown !== prevShown[k] ? s.shown : -1; prevShown[k] = s.shown; }
+    scoreFrame(idxOf($('#camTarget').value), { mn: argmax(r.mn.p), tm: argmax(r.tm.p) }, commit);
     renderLive('mn', sm, r.mn.ms); renderLive('tm', st, r.tm.ms);
     lastFrame.r = r; lastFrame.sm = sm; lastFrame.st = st;
 
@@ -599,6 +663,101 @@
   });
   addEventListener('pagehide', () => stopCamera());
 
+  // ================================================================ evaluation: published vs live
+  // Every results chart reads from S(): either the published Python evaluation (js/data.js)
+  // or a run of both models over the 124 test images in this browser ("Live").
+  function computeStats(rows) {            // rows: [{ label, tm, mn }] as class indices
+    const out = { total: rows.length };
+    for (const m of ['tm', 'mn']) {
+      const M = C.map(() => C.map(() => 0));
+      rows.forEach((r) => M[r.label][r[m]]++);
+      const perClass = {}; let P = 0, R = 0, F = 0, WF = 0, correct = 0;
+      C.forEach((c, i) => {
+        const tp = M[i][i], row = M[i].reduce((a, b) => a + b, 0), col = M.reduce((a, r) => a + r[i], 0);
+        const p = col ? tp / col : 0, r = row ? tp / row : 0, f = p + r ? (2 * p * r) / (p + r) : 0;
+        perClass[c.name] = [p, r, f]; P += p; R += r; F += f; WF += f * row; correct += tp;
+      });
+      const n = C.length, N = rows.length || 1;
+      out[m] = { confusion: M, perClass, overall: { correct, accuracy: (100 * correct) / N, precision: (100 * P) / n, recall: (100 * R) / n, f1: (100 * F) / n, wf1: (100 * WF) / N } };
+    }
+    let both = 0, neither = 0, tmOnly = 0, mnOnly = 0;
+    rows.forEach((r) => { const a = r.tm === r.label, b = r.mn === r.label; if (a && b) both++; else if (!a && !b) neither++; else if (a) tmOnly++; else mnOnly++; });
+    out.mcnemar = { both, neither, tmOnly, mnOnly, p: mcnemarExact(tmOnly, mnOnly) };
+    return out;
+  }
+  function mcnemarExact(b, c) {            // two-sided exact binomial test on discordant pairs
+    const n = b + c; if (!n) return 1;
+    let lg = [0]; for (let i = 1; i <= n; i++) lg[i] = lg[i - 1] + Math.log(i);
+    let s = 0; for (let k = 0; k <= Math.min(b, c); k++) s += Math.exp(lg[n] - lg[k] - lg[n - k] - n * Math.LN2);
+    return Math.min(1, 2 * s);
+  }
+  const SRC = {
+    cur: 'pub', live: null,
+    pub: {
+      total: D.overall.total, mcnemar: D.mcnemar,
+      tm: { confusion: D.confusion.tm, overall: D.overall.tm, perClass: Object.fromEntries(C.map((c) => [c.name, D.perClass[c.name].tm])) },
+      mn: { confusion: D.confusion.mn, overall: D.overall.mn, perClass: Object.fromEntries(C.map((c) => [c.name, D.perClass[c.name].mn])) },
+      pred: (p) => ({ tm: p.tmRef, mn: p.mnRef }),
+    },
+  };
+  const S = () => SRC[SRC.cur];
+  const srcListeners = [];
+  const onSource = (fn) => srcListeners.push(fn);
+  function setSource(s) {
+    SRC.cur = s;
+    $$('[data-src-tag]').forEach((n) => { n.textContent = s === 'live' ? `Live: computed in this browser · ${SRC.live.when}` : 'Published figures'; n.classList.toggle('is-live', s === 'live'); });
+    srcListeners.forEach((f) => f());
+  }
+  window.PSLStats = { computeStats, SRC };   // exposed for tools/ checks
+
+  // Live test-set run: both models, research-protocol preprocessing, the 124 bundled images.
+  (() => {
+    const btn = $('#runTest'), note = $('#srcNote'), liveBtn = $('#srcCtl [data-s=live]');
+    liveBtn.disabled = true;
+    segmented($('#srcCtl'), (b) => setSource(b.dataset.s));
+    const loadImage = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('could not load ' + src)); i.src = src; });
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const label = btn.textContent;
+      try {
+        await ready;
+        btn.textContent = 'Loading models…';
+        const m = await loadModels();
+        const rows = [], ms = { tm: [], mn: [] }, preds = new Map();
+        for (let i = 0; i < PRED.length; i++) {
+          const p = PRED[i];
+          btn.textContent = `Scoring image ${i + 1} of ${PRED.length}…`;
+          const px = PSLPre.pixels(await loadImage(sampleSrc(p.file)));
+          const r = {};
+          for (const [k, prep] of [['tm', PSLPre.forTeachableMachine], ['mn', PSLPre.forMobileNetV2]]) {
+            const x = prep(px); x.dataSync();
+            const t0 = performance.now();
+            const y = m[k].predict(x); const pr = y.dataSync();
+            ms[k].push(performance.now() - t0); tf.dispose([x, y]);
+            r[k] = argmax(pr);
+          }
+          rows.push({ label: idxOf(p.label), tm: r.tm, mn: r.mn });
+          preds.set(p.file, { tm: C[r.tm].name, mn: C[r.mn].name });
+          if (i % 3 === 2) await new Promise((res) => setTimeout(res, 0));   // keep the page responsive
+        }
+        const st = computeStats(rows);
+        const agree = { tm: PRED.filter((p) => preds.get(p.file).tm === p.tmRef).length, mn: PRED.filter((p) => preds.get(p.file).mn === p.mnRef).length };
+        SRC.live = { ...st, pred: (p) => preds.get(p.file), when: new Date().toLocaleTimeString(), ms: { tm: median(ms.tm), mn: median(ms.mn) }, agree };
+        ms.tm.forEach((v) => lat.tm.push(v)); ms.mn.forEach((v) => lat.mn.push(v));
+        lat.tm.splice(0, Math.max(0, lat.tm.length - 40)); lat.mn.splice(0, Math.max(0, lat.mn.length - 40));
+        updateLiveLatency();
+        liveBtn.disabled = false;
+        if (SRC.cur === 'live') setSource('live'); else liveBtn.click();
+        note.innerHTML = `Live run at ${SRC.live.when} (${tf.getBackend()}): MobileNetV2 <b>${st.mn.overall.correct}/${st.total}</b>, Teachable Machine <b>${st.tm.overall.correct}/${st.total}</b>. ` +
+          `It matches the published per-image predictions on ${agree.mn}/${st.total} (MobileNetV2) and ${agree.tm}/${st.total} (Teachable Machine) images. ` +
+          `Median forward pass: ${SRC.live.ms.mn.toFixed(1)} ms and ${SRC.live.ms.tm.toFixed(1)} ms. The images on this page are 360 px copies of the test photos, so a few borderline ones can come out differently from the published full-resolution run. Switch back to "Published" for the paper's figures.`;
+        btn.textContent = 'Run again';
+      } catch (e) {
+        console.error(e); note.textContent = 'The live run failed: ' + e.message; btn.textContent = label;
+      } finally { btn.disabled = false; }
+    });
+  })();
+
   // ================================================================ tie dots
   const tip = $('#tip');
   function placeTip(e, html) {
@@ -610,13 +769,14 @@
 
   ready.then(() => {
     const svg = $('#dots svg');
+    const pr = (p) => S().pred(p);
     const groups = [
-      { key: 'both', test: (p) => p.tmRef === p.label && p.mnRef === p.label, x: 16, y: 54, cols: 10, fill: 'var(--ink-2)', label: 'both correct' },
-      { key: 'mn', test: (p) => p.tmRef !== p.label && p.mnRef === p.label, x: 318, y: 54, cols: 5, fill: 'var(--clay)', label: 'MobileNetV2 only' },
-      { key: 'tm', test: (p) => p.tmRef === p.label && p.mnRef !== p.label, x: 318, y: 176, cols: 5, fill: 'var(--olive)', label: 'Teachable M. only' },
-      { key: 'no', test: (p) => p.tmRef !== p.label && p.mnRef !== p.label, x: 318, y: 298, cols: 5, fill: 'var(--rule-2)', label: 'both wrong' },
+      { key: 'both', test: (p) => pr(p).tm === p.label && pr(p).mn === p.label, x: 16, y: 54, cols: 10, fill: 'var(--ink-2)', label: 'both correct' },
+      { key: 'mn', test: (p) => pr(p).tm !== p.label && pr(p).mn === p.label, x: 318, y: 54, cols: 5, fill: 'var(--clay)', label: 'MobileNetV2 only' },
+      { key: 'tm', test: (p) => pr(p).tm === p.label && pr(p).mn !== p.label, x: 318, y: 176, cols: 5, fill: 'var(--olive)', label: 'Teachable M. only' },
+      { key: 'no', test: (p) => pr(p).tm !== p.label && pr(p).mn !== p.label, x: 318, y: 298, cols: 5, fill: 'var(--rule-2)', label: 'both wrong' },
     ];
-    const S = 25.5;
+    const S0 = 25.5;
     const dots = [];
     PRED.forEach((p, i) => {
       const g = groups.find((g) => g.test(p));
@@ -625,45 +785,75 @@
       c.style.cursor = 'default';
       c.addEventListener('mousemove', (e) => {
         const ok = (v) => (v === p.label ? '✓' : '✗ ' + v);
-        placeTip(e, `<img src="${sampleSrc(p.file)}" style="width:120px;height:150px;object-fit:cover;border-radius:7px;margin-bottom:8px"><b style="color:var(--ink)">${p.label}</b> · ${p.file.split('-')[0]}<br><span class="mn">MNV2 ${ok(p.mnRef)}</span><br><span class="tm">TM ${ok(p.tmRef)}</span>`);
+        placeTip(e, `<img src="${sampleSrc(p.file)}" style="width:120px;height:150px;object-fit:cover;border-radius:7px;margin-bottom:8px"><b style="color:var(--ink)">${p.label}</b> · ${p.file.split('-')[0]}<br><span class="mn">MNV2 ${ok(pr(p).mn)}</span><br><span class="tm">TM ${ok(pr(p).tm)}</span>`);
       });
       c.addEventListener('mouseleave', hideTip);
       dots.push({ c, g, k, i });
     });
     for (const g of groups) {
-      el('text', { x: g.x - 8, y: g.y - 26, class: 'lbl', text: `${g.label} · ${g.n}` }, svg);
+      g.t = el('text', { x: g.x - 8, y: g.y - 26, class: 'lbl', text: `${g.label} · ${g.n}` }, svg);
     }
+    const place = () => {
+      for (const d of dots) {
+        d.c.style.transitionDelay = reduce ? '0s' : `${(d.k * 14) + (d.g.key === 'both' ? 0 : 300)}ms`;
+        d.c.setAttribute('cx', d.g.x + (d.k % d.g.cols) * S0);
+        d.c.setAttribute('cy', d.g.y + Math.floor(d.k / d.g.cols) * S0);
+        d.c.setAttribute('fill', d.g.fill);
+      }
+    };
+    onSource(() => {
+      groups.forEach((g) => (g.n = 0));
+      for (const d of dots) { d.g = groups.find((g) => g.test(PRED[d.i])); d.k = (d.g.n = d.g.n + 1) - 1; }
+      groups.forEach((g) => (g.t.textContent = `${g.label} · ${g.n}`));
+      if ($('#dots').classList.contains('grouped')) place();
+    });
     reveal($('#dots'), () => {
       setTimeout(() => {
         $('#dots').classList.add('grouped');
-        for (const d of dots) {
-          d.c.style.transitionDelay = reduce ? '0s' : `${(d.k * 14) + (d.g.key === 'both' ? 0 : 300)}ms`;
-          d.c.setAttribute('cx', d.g.x + (d.k % d.g.cols) * S);
-          d.c.setAttribute('cy', d.g.y + Math.floor(d.k / d.g.cols) * S);
-          d.c.setAttribute('fill', d.g.fill);
-        }
+        place();
       }, 350);
     });
+  });
+
+  // tie headline text follows the source
+  onSource(() => {
+    const s = S(), mc = s.mcnemar, t = s.tm.overall.correct, m = s.mn.overall.correct, n = s.total;
+    $('#tieLede').textContent = SRC.cur === 'live'
+      ? `In this browser, MobileNetV2 got ${m} and Teachable Machine got ${t} of the ${n} test images right.`
+      : `Each model got ${m} of the ${n} test images right.`;
+    [['#lgBoth', mc.both], ['#lgMN', mc.mnOnly], ['#lgTM', mc.tmOnly], ['#lgNo', mc.neither]].forEach(([id, v]) => ($(id).textContent = v));
+    const dis = mc.tmOnly + mc.mnOnly;
+    $('#tieQuote').innerHTML = `Of the ${dis} images where they disagree, MobileNetV2 wins ${mc.mnOnly} and Teachable Machine ${mc.tmOnly}, so McNemar's exact test gives p&nbsp;=&nbsp;${mc.p.toFixed(2)}. ${mc.p < 0.05 ? 'That difference is statistically significant on this data.' : 'On this data, neither model is measurably better.'}`;
   });
 
   // ================================================================ metric grid
   (() => {
     const m = $('#metrics');
-    const rows = [['Accuracy', 'accuracy', 'Exact match on 124 images'], ['Macro precision', 'precision', 'Unweighted mean over letters'], ['Macro recall', 'recall', 'Unweighted mean over letters'], ['Macro F1', 'f1', 'Difference: 0.006 points']];
-    rows.forEach(([k, key, note], i) => {
+    const rows = [['Accuracy', 'accuracy'], ['Macro precision', 'precision'], ['Macro recall', 'recall'], ['Macro F1', 'f1']];
+    const cells = rows.map(([k, key], i) => {
       const d = el('div', { class: 'metric rv', style: `--d:${i}` }, m);
-      d.innerHTML = `<div class="k">${k}</div><div class="pair">
-        <div><span class="m mn">MobileNetV2</span><span class="val">${D.overall.mn[key].toFixed(2)}<small>%</small></span></div>
-        <div><span class="m tm">Teachable Machine</span><span class="val">${D.overall.tm[key].toFixed(2)}<small>%</small></span></div>
-      </div><div class="note">${note}</div>`;
       reveal(d);
+      return { d, k, key };
     });
+    const draw = () => {
+      const s = S();
+      cells.forEach(({ d, k, key }) => {
+        const a = s.mn.overall[key], b = s.tm.overall[key];
+        const note = key === 'accuracy' ? `Exact match on ${s.total} images${SRC.cur === 'live' ? ', this browser' : ''}`
+          : key === 'f1' ? `Difference: ${Math.abs(a - b).toFixed(2)} points` : 'Unweighted mean over letters';
+        d.innerHTML = `<div class="k">${k}</div><div class="pair">
+        <div><span class="m mn">MobileNetV2</span><span class="val">${a.toFixed(2)}<small>%</small></span></div>
+        <div><span class="m tm">Teachable Machine</span><span class="val">${b.toFixed(2)}<small>%</small></span></div>
+      </div><div class="note">${note}</div>`;
+      });
+    };
+    draw(); onSource(draw);
   })();
 
   // ================================================================ dumbbell
   (() => {
     const root = $('#dumb');
-    const pos = (v) => ((v - 0.4) / 0.6) * 100;
+    const pos = (v) => Math.max(0, ((v - 0.4) / 0.6) * 100);   // values under 0.4 sit on the left edge
     const rows = C.map((c) => {
       const r = el('div', { class: 'r' }, root);
       r.innerHTML = `<span class="u">${c.glyph}</span><span class="nm">${c.name}</span><span class="track"><span class="seg"></span><span class="pt t"></span><span class="pt m"></span></span><span class="vals"></span>`;
@@ -673,7 +863,8 @@
     let k = 2;
     const draw = (animate) => {
       rows.forEach(({ r, c }, i) => {
-        const pc = D.perClass[c.name], t = pc.tm[k], m = pc.mn[k];
+        const s = S(), t = s.tm.perClass[c.name][k], m = s.mn.perClass[c.name][k];
+        const pc = { n: s.mn.confusion[i].reduce((a, b) => a + b, 0) };
         const lo = Math.min(t, m), hi = Math.max(t, m);
         const delay = animate ? `${i * 45}ms` : '0ms';
         $$('.pt, .seg', r).forEach((n) => (n.style.transitionDelay = delay));
@@ -689,6 +880,7 @@
     rows.forEach(({ r }) => { $$('.pt', r).forEach((n) => (n.style.left = '0%')); $('.seg', r).style.left = '0%'; $('.seg', r).style.width = '0%'; });
     reveal(root, () => setTimeout(() => draw(true), 150));
     segmented($('#metricCtl'), (b) => { k = +b.dataset.k; draw(true); });
+    onSource(() => draw(true));
   })();
 
   // ================================================================ confusion matrix
@@ -714,7 +906,7 @@
       const p = Math.round(10 + 11 * v); return [`color-mix(in srgb, var(--ink) ${p}%, var(--paper-2))`, p > 50 ? '#fff' : 'var(--ink)'];
     };
     function paint() {
-      const M = D.confusion[which];
+      const M = S()[which].confusion;
       M.forEach((row, i) => {
         const n = row.reduce((a, b) => a + b, 0);
         row.forEach((v, j) => {
@@ -730,7 +922,7 @@
         `<li><span><bdi class="ur">${C[i].glyph}</bdi> ${C[i].name} → ${C[j].name} <bdi class="ur">${C[j].glyph}</bdi></span><b>${v} image${v > 1 ? 's' : ''}</b></li>`).join('');
     }
     function focus(i, j) {
-      const M = D.confusion[which], n = M[i].reduce((a, b) => a + b, 0), v = M[i][j];
+      const M = S()[which].confusion, n = M[i].reduce((a, b) => a + b, 0), v = M[i][j];
       cells.forEach((r, a) => r.forEach((d, b) => d.classList.toggle('dim', a !== i && b !== j)));
       rowH.forEach((h, a) => h.classList.toggle('hl', a === i)); colH.forEach((h, b) => h.classList.toggle('hl', b === j));
       read.innerHTML = i === j
@@ -748,6 +940,7 @@
       cells.flat().forEach((d) => (d.style.transitionDelay = `${(+d.style.getPropertyValue('--w')) * 22}ms`));
       paint();
     });
+    onSource(paint);
   })();
 
   // ================================================================ efficiency: reveal handles the bars via CSS
