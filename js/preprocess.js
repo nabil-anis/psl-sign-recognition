@@ -150,8 +150,13 @@
     for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
     return s / (d.length / 4);
   }
-  function normaliseExposure(img, target = DATASET_LUMA, maxGain = 4) {
-    const lum = lumaMean(img), gain = Math.min(target / Math.max(lum, 1), maxGain);
+  // Only brightens, and only a clearly dim region (mean luminance under DARK): a normally lit
+  // frame is passed through untouched. Gain capped at 2.5x to avoid blowing out skin.
+  const DARK = 120;
+  function normaliseExposure(img, target = DATASET_LUMA, maxGain = 2.5) {
+    const lum = lumaMean(img);
+    const gain = lum >= DARK ? 1 : Math.max(1, Math.min(target / Math.max(lum, 1), maxGain));
+    if (gain === 1) return { img, gain, lum };
     const out = new ImageData(img.width, img.height), s = img.data, d = out.data;
     for (let i = 0; i < s.length; i += 4) {
       d[i] = Math.min(255, s[i] * gain + 0.5); d[i + 1] = Math.min(255, s[i + 1] * gain + 0.5); d[i + 2] = Math.min(255, s[i + 2] * gain + 0.5); d[i + 3] = 255;

@@ -360,6 +360,9 @@
   const grab = document.createElement('canvas'), gctx = grab.getContext('2d', { willReadFrequently: true });
   const diagBox = $('#diag');
   let camGen = 0, handState = 'unknown', lastFrame = null;
+  const ORIENT_FRAMES = 8;
+  const orient = { votes: [], decided: null };
+  const resetOrient = () => { orient.votes = []; orient.decided = null; };
 
   function setGuide(state, hold = 0, text) {
     guide.dataset.state = state;
@@ -368,7 +371,7 @@
   }
   opt.thr.addEventListener('input', () => ($('#thrOut').textContent = Math.round(opt.thr.value * 100) + '%'));
   opt.diag.addEventListener('change', () => { diagBox.hidden = !(opt.diag.checked && mode === 'camera'); });
-  for (const k of ['frame', 'flip', 'tm', 'expo', 'mnres']) opt[k].addEventListener('change', () => { stab.mn.reset(); stab.tm.reset(); });
+  for (const k of ['frame', 'flip', 'tm', 'expo', 'mnres']) opt[k].addEventListener('change', () => { stab.mn.reset(); stab.tm.reset(); resetOrient(); });
   C.forEach((c) => $('#dLabel').insertAdjacentHTML('beforeend', `<option value="${c.name}">${c.name} ${c.glyph}</option>`));
 
   // Rolling-window stabiliser for one model.
@@ -475,8 +478,20 @@
     // Orientation. MediaPipe labels 123 of the 124 test photos "Right" (validation/summary.json),
     // so "auto" flips the frame when it sees a "Left" hand. Without a detection it assumes the
     // common case, a right hand in front of a selfie camera, which needs the mirror image.
+    // Orientation is decided once per camera session (majority of the first detections) and
+    // then kept: deciding per frame let a flickering handedness guess flip the image back
+    // and forth between frames, which scrambles the models' smoothed output.
     const f = opt.flip.value;
-    const mirrored = f === 'mirror' || (f === 'auto' && (det ? det.handedness === 'Left' : true));
+    if (f === 'auto' && det && orient.decided === null) {
+      orient.votes.push(det.handedness);
+      if (orient.votes.length >= ORIENT_FRAMES) {
+        const left = orient.votes.filter((h) => h === 'Left').length;
+        orient.decided = left * 2 > orient.votes.length;     // true = mirror
+        stab.mn.reset(); stab.tm.reset();
+      }
+    }
+    const mirrored = f === 'mirror' || (f === 'auto' && (orient.decided !== null ? orient.decided
+      : det ? det.handedness === 'Left' : true));
     if (mirrored) { gctx.setTransform(-1, 0, 0, 1, vw, 0); gctx.drawImage(video, 0, 0, vw, vh); gctx.setTransform(1, 0, 0, 1, 0, 0); }
     if (det && mirrored) det.box = { ...det.box, x: vw - det.box.x - det.box.w };
 
@@ -563,7 +578,7 @@
       const c = $('#dRaw').getContext('2d'); c.setLineDash([5, 4]); c.strokeStyle = '#c96442'; c.lineWidth = 2;
       c.strokeRect(g.ox + d.crop.x * g.s, g.oy + d.crop.y * g.s, d.crop.w * g.s, d.crop.h * g.s);
     }
-    $('#dRawCap').textContent = `frame ${d.vw}×${d.vh} · ${d.mirrored ? 'mirrored' : 'raw orientation'}`;
+    $('#dRawCap').textContent = `frame ${d.vw}×${d.vh} · ${d.mirrored ? 'mirrored' : 'raw orientation'}${opt.flip.value === 'auto' ? (orient.decided === null ? ` (deciding ${orient.votes.length}/${ORIENT_FRAMES})` : ' (locked)') : ''}`;
     if (!d.r) { $('#dInfo').textContent = `no hand detected (detector ${d.dms.toFixed(1)} ms)`; return; }
     fit($('#dCrop'), lastFrame.px);
     $('#dCropCap').textContent = `region ${d.crop.w}×${d.crop.h} at (${d.crop.x},${d.crop.y})`;
@@ -673,7 +688,7 @@
       setGuide('search', 0, 'Loading the hand finder…');
       try { await PSLHand.load('VIDEO'); } catch (e) { console.error(e); handState = 'failed'; setStatus('Hand finder unavailable; using the whole camera view.', false); }
     }
-    stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 };
+    stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 }; resetOrient();
     setTMNote();
     const loop = async () => {
       if (gen !== camGen || !camStream) return;

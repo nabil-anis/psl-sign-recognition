@@ -126,7 +126,7 @@
             </select></label>
           <label>Orientation
             <select id="optFlip">
-              <option value="auto" selected>Auto: match the dataset's hand orientation</option>
+              <option value="auto" selected>Auto: decided once from your hand, then kept fixed</option>
               <option value="mirror">Mirrored, as shown on screen</option>
               <option value="raw">Raw camera image</option>
             </select></label>
@@ -135,18 +135,18 @@
               <option value="native" selected>Native: centre square crop (as Teachable Machine trains)</option>
               <option value="paper">As evaluated in the paper: stretch to square</option>
             </select></label>
-          <label class="chk"><input type="checkbox" id="optExpo" checked> Auto exposure: brighten the hand region to the dataset's brightness</label>
+          <label class="chk"><input type="checkbox" id="optExpo" checked> Brighten the hand region only when it is too dark</label>
           <label>MobileNetV2 resize
             <select id="optMNRes">
-              <option value="aa" selected>Noise-robust: averaging (antialiased) shrink</option>
-              <option value="train">As trained: plain bilinear</option>
+              <option value="train" selected>As trained: plain bilinear</option>
+              <option value="aa">Noise-robust: averaging (antialiased) shrink, for grainy cameras</option>
             </select></label>
-          <label>Confidence threshold <output id="thrOut">60%</output>
-            <input type="range" id="optThr" min="0.3" max="0.95" step="0.05" value="0.6"></label>
+          <label>Confidence threshold <output id="thrOut">50%</output>
+            <input type="range" id="optThr" min="0.3" max="0.95" step="0.05" value="0.5"></label>
           <label>Letter I'm signing (to score the models live)
             <select id="camTarget" class="letterSel"><option value="">— not scoring —</option></select></label>
           <label class="chk"><input type="checkbox" id="optDiag"> Show diagnostic panel</label>
-          <p class="note">Camera pipeline v3 (hand framing, auto exposure, noise-robust resize). If you don't see this line, reload the page: your browser is showing a cached copy.</p>
+          <p class="note">Camera pipeline v4 (hand framing, fixed orientation, brighten-if-dark). If you don't see this line, reload the page: your browser is showing a cached copy.</p>
           <p class="note">Confidence is the model's own softmax score, averaged over the last second. It is not accuracy, and the threshold does not make a model more accurate: it only decides when the page says “Uncertain” instead of naming a letter.</p>
         </div>
         <div class="uplab" id="upLab" hidden>

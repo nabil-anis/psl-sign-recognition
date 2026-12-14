@@ -495,3 +495,19 @@ footer.site .sig svg { width: 18px; height: 18px; color: var(--clay); }
 .scorecard .note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .truth .err { color: var(--muted); font: 400 11px var(--mono); }
 .truth button.retry { cursor: pointer; border: 0; font: 500 12px var(--mono); background: var(--ink); color: #fff; }
+
+/* the two model cards side by side (stacked again on narrow screens) */
+@media (min-width: 1001px) {
+  .results { grid-template-columns: 1fr 1fr; align-items: start; }
+  .results > .truth { grid-column: 1 / -1; }
+  .results .model { padding: 22px 20px 18px; }
+  .results .model header { flex-direction: column; gap: 4px; }
+  .results .model header h3 { font-size: 20px; }
+  .results .model .top { grid-template-columns: 68px 1fr; gap: 14px; margin: 16px 0 14px; padding-bottom: 16px; }
+  .results .model .top .g { width: 68px; height: 68px; border-radius: 16px; font-size: 36px; }
+  .results .model .top .name { font-size: 26px; }
+  .results .model .top .conf { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; text-align: left; font-size: 30px; }
+  .results .model .top .conf small { margin: 0; }
+  .results .model .bar { grid-template-columns: 18px 40px 1fr 46px; gap: 8px; font-size: 12px; }
+  .results .model footer { flex-direction: column; gap: 2px; }
+}
