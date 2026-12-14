@@ -442,7 +442,7 @@
     overlay.width = Math.round(r.width * dpr); overlay.height = Math.round(r.height * dpr);
     octx.clearRect(0, 0, overlay.width, overlay.height);
     if (!box) return;
-    const s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2;
+    const s = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2;   // video is contain-fit (whole frame shown)
     // the preview shows the same orientation as the classified image, so the box maps directly
     const left = ox + box.x * s;
     octx.save(); octx.scale(dpr, dpr);
@@ -480,11 +480,18 @@
   $('#camTarget').addEventListener('change', () => { prevShown = { mn: -1, tm: -1 }; stab.mn.reset(); stab.tm.reset(); });
 
   let lastVideoTime = -1;
+  // keep the guide corners on the picture itself (the video is contain-fit, with empty bands around it)
+  function fitGuide(vw, vh) {
+    const r = stage.getBoundingClientRect(); if (!r.width) return;
+    const s = Math.min(r.width / vw, r.height / vh), w = vw * s, h = vh * s;
+    guide.style.inset = `${((r.height - h) / 2).toFixed(1)}px ${((r.width - w) / 2).toFixed(1)}px`;
+  }
   async function frameTick(gen) {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh || video.readyState < 2) return;            // no decoded frame yet
     if (video.currentTime === lastVideoTime) return;          // same frame as last tick: skip
     lastVideoTime = video.currentTime;
+    fitGuide(vw, vh);
     const t0 = performance.now();
     if (grab.width !== vw || grab.height !== vh) { grab.width = vw; grab.height = vh; }
     gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.drawImage(video, 0, 0, vw, vh);   // raw camera pixels

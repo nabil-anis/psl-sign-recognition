@@ -91,6 +91,7 @@
 
     <div class="demo">
       <div class="panel input-panel rv">
+        <div class="view">
         <div class="tabs" id="srcTabs">
           <span class="pill"></span>
           <button class="on" data-src="samples">Test set</button>
@@ -113,6 +114,8 @@
           <div class="pending"><svg class="spark" style="width:28px;height:28px;color:var(--clay);animation:spin 1.6s var(--ease-io) infinite"><use href="#spark"/></svg></div>
           <input type="file" id="file" accept="image/*" hidden>
         </div>
+        </div>
+        <div class="side">
         <div class="samples" id="samplesBox">
           <div class="row"><span>One unseen signer per letter</span><button id="shuffle">Shuffle ↻</button></div>
           <div class="thumbs" id="thumbs"></div>
@@ -160,6 +163,7 @@
           <p class="note">Counts only signs and uploads where you said which letter it was. On camera, a model scores one attempt each time it commits to a letter; per-frame accuracy counts every classified frame.</p>
         </div>
         <div class="status busy" id="status"><svg class="spark"><use href="#spark"/></svg><span>Waiting to load the models (11.6 MB)…</span></div>
+        </div>
       </div>
 
       <div class="results">

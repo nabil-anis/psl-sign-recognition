@@ -107,8 +107,8 @@
      "mn": 0,
      "tm": 0
     },
-    "mnSeq": "Uncertain>Uncertain>Uncertain>Dal>Dal>Uncertain>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay",
-    "tmSeq": "Uncertain>Uncertain>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay"
+    "mnSeq": "Uncertain>Uncertain>Uncertain>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Dal>Uncertain>Uncertain",
+    "tmSeq": "Uncertain>Uncertain>Dal>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Dal>Dal>Uncertain"
    }
   },
   {
@@ -145,25 +145,25 @@
    "detail": {
     "desktop": [
      {
-      "x": 548,
-      "y": 544,
-      "w": 346
+      "x": 100,
+      "y": 1184,
+      "w": 570
      },
      {
-      "x": 914,
-      "y": 544,
-      "w": 346
+      "x": 690,
+      "y": 1184,
+      "w": 570
      }
     ],
     "mobile": [
      {
       "x": 16,
-      "y": 444,
+      "y": 399,
       "w": 358
      },
      {
       "x": 16,
-      "y": 1094,
+      "y": 1048,
       "w": 358
      }
     ]
