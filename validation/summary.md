@@ -13,6 +13,8 @@ input stats (first image): TM {'min': -0.8901960849761963, 'max': 0.945098042488
 median forward-pass latency here (headless, webgl): TM 92.7 ms, MNV2 251.2 ms
 
 Horizontally mirrored test images: TM 103/124 = 83.06%, MNV2 110/124 = 88.71%
+tm: CPU vs WebGL backend: same top-1 124/124, max|Δp| 0.00001
+mn: CPU vs WebGL backend: same top-1 124/124, max|Δp| 0.00001
 
 ## Framing of the test photos (MediaPipe found a hand in 124/124)
   photo_aspect_WH: 0.819
@@ -24,6 +26,13 @@ Horizontally mirrored test images: TM 103/124 = 83.06%, MNV2 110/124 = 88.71%
   handedness: {'Left': 1, 'Right': 123}
 
 Hand-crop pipeline on the original test photos (hand found in 124/124; when not found the full image is used): TM 113/124 = 91.13%, MNV2 113/124 = 91.13%
+
+## Synthetic scale test: test photo shrunk inside a 3:4 frame of its own wall colour
+| hand height / frame | full frame TM | full frame MNV2 | hand crop TM | hand crop MNV2 | hand found |
+|---|---|---|---|---|---|
+| 0.6 | 86/124 = 69.35% | 93/124 = 75.00% | 111/124 = 89.52% | 111/124 = 89.52% | 124/124 |
+| 0.4 | 62/124 = 50.00% | 57/124 = 45.97% | 111/124 = 89.52% | 110/124 = 88.71% | 124/124 |
+| 0.25 | 41/124 = 33.06% | 31/124 = 25.00% | 107/124 = 86.29% | 109/124 = 87.90% | 120/124 |
 
 ## Python TensorFlow/Keras (independent runtime) on the same 124 images
 tm: correct 104/124 = 83.87%; = Python CSV pred 112/124; = browser top-1 122/124; same top-3 114/124; max|Δp| median 0.00000 max 0.05261
