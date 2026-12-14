@@ -85,6 +85,18 @@ if (run('zoom')) {
   }
   save('browser_zoom.json', { meta: meta(info), runs: out });
 }
+if (run('lighting')) {
+  // Webcam-like conditions on the 124 test photos, scored with the old and new live paths.
+  const conds = {
+    clean: null,
+    dim50: { gain: 0.5 }, dim30: { gain: 0.3 },
+    noise20: { noise: 20, seed: 7 },
+    dim45_noise12_warm: { gain: 0.45, noise: 12, seed: 11, cast: [8, 0, -10] },
+  };
+  const out = {};
+  for (const [k, deg] of Object.entries(conds)) out[k] = await over(page, files, { variants: ['site', 'expo', 'live'], deg, upscale: 480 }, 'lighting ' + k);
+  save('browser_lighting.json', { meta: meta(info), note: 'photos drawn 480 px tall, degraded, then preprocessed', runs: out });
+}
 if (run('cpu')) {
   const s = await session('cpu');
   save('browser_cpu.json', { meta: meta(s.info), rows: await over(s.page, files, {}, 'cpu') });

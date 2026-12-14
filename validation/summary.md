@@ -34,6 +34,15 @@ Hand-crop pipeline on the original test photos (hand found in 124/124; when not 
 | 0.4 | 62/124 = 50.00% | 57/124 = 45.97% | 111/124 = 89.52% | 110/124 = 88.71% | 124/124 |
 | 0.25 | 41/124 = 33.06% | 31/124 = 25.00% | 107/124 = 86.29% | 109/124 = 87.90% | 120/124 |
 
+## Webcam-like lighting on the 124 test photos (480 px tall, then degraded)
+| condition | TM old path | TM + exposure | TM live path | MNV2 old path | MNV2 + exposure | MNV2 live path | "Pay" predictions old (TM / MNV2) |
+|---|---|---|---|---|---|---|---|
+| clean | 101 | 103 | 112 | 104 | 103 | 104 | 12 / 14 |
+| dim50 | 102 | 103 | 112 | 112 | 103 | 103 | 13 / 12 |
+| dim30 | 79 | 101 | 112 | 101 | 105 | 103 | 26 / 13 |
+| noise20 | 83 | 84 | 101 | 97 | 97 | 107 | 17 / 14 |
+| dim45_noise12_warm | 70 | 78 | 94 | 82 | 90 | 100 | 28 / 20 |
+
 ## Python TensorFlow/Keras (independent runtime) on the same 124 images
 tm: correct 104/124 = 83.87%; = Python CSV pred 112/124; = browser top-1 122/124; same top-3 114/124; max|Δp| median 0.00000 max 0.05261
 mn: correct 105/124 = 84.68%; = Python CSV pred 112/124; = browser top-1 124/124; same top-3 115/124; max|Δp| median 0.00945 max 0.06966

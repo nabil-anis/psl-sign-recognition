@@ -297,7 +297,7 @@
   const guide = $('#guide'), guideText = $('#guideText');
   const overlay = $('#overlay'), octx = overlay.getContext('2d');
   const camCtl = $('#camCtl');
-  const opt = { frame: $('#optFrame'), flip: $('#optFlip'), tm: $('#optTM'), thr: $('#optThr'), diag: $('#optDiag') };
+  const opt = { frame: $('#optFrame'), flip: $('#optFlip'), tm: $('#optTM'), thr: $('#optThr'), diag: $('#optDiag'), expo: $('#optExpo'), mnres: $('#optMNRes') };
   const grab = document.createElement('canvas'), gctx = grab.getContext('2d', { willReadFrequently: true });
   const diagBox = $('#diag');
   let camGen = 0, handState = 'unknown', lastFrame = null;
@@ -309,7 +309,7 @@
   }
   opt.thr.addEventListener('input', () => ($('#thrOut').textContent = Math.round(opt.thr.value * 100) + '%'));
   opt.diag.addEventListener('change', () => { diagBox.hidden = !(opt.diag.checked && mode === 'camera'); });
-  for (const k of ['frame', 'flip', 'tm']) opt[k].addEventListener('change', () => { stab.mn.reset(); stab.tm.reset(); });
+  for (const k of ['frame', 'flip', 'tm', 'expo', 'mnres']) opt[k].addEventListener('change', () => { stab.mn.reset(); stab.tm.reset(); });
   C.forEach((c) => $('#dLabel').insertAdjacentHTML('beforeend', `<option value="${c.name}">${c.name} ${c.glyph}</option>`));
 
   // Rolling-window stabiliser for one model.
@@ -373,8 +373,9 @@
   async function runModels(px, wantDiag) {
     const m = await loadModels();
     const prepTM = opt.tm.value === 'native' ? PSLPre.forTeachableMachineNative : PSLPre.forTeachableMachine;
+    const prepMN = opt.mnres.value === 'aa' ? PSLPre.forMobileNetV2Antialiased : PSLPre.forMobileNetV2;
     const out = {};
-    for (const [k, prep] of [['mn', PSLPre.forMobileNetV2], ['tm', prepTM]]) {
+    for (const [k, prep] of [['mn', prepMN], ['tm', prepTM]]) {
       const x = prep(px); x.dataSync();
       let diag = null;
       if (wantDiag) {
@@ -440,8 +441,14 @@
       hint = 'Fill most of the view with your hand';
     }
     drawOverlay(crop, vw, vh, mirrored, feedback);
-    const px = gctx.getImageData(crop.x, crop.y, crop.w, crop.h);
-    lastFrame = { px, crop, mirrored, vw, vh, det };
+    let px = gctx.getImageData(crop.x, crop.y, crop.w, crop.h);
+    // Exposure: the dataset photos are bright (mean luminance 165/255). Dim webcam images
+    // push both models towards "Pay" (validation/REPORT.md §10), so the region is brightened.
+    const rawLum = PSLPre.lumaMean(px);
+    let gain = 1;
+    if (opt.expo.checked) { const e = PSLPre.normaliseExposure(px); px = e.img; gain = e.gain; }
+    if (feedback === 'ok' && rawLum < 60) { feedback = 'dark'; hint = 'Too dark: add light in front of you'; }
+    lastFrame = { px, crop, mirrored, vw, vh, det, rawLum, gain };
     const pre = performance.now() - t0 - dms;
     const r = await runModels(px, opt.diag.checked);
     if (gen !== camGen) return;
@@ -498,7 +505,7 @@
     $('#dCropCap').textContent = `region ${d.crop.w}×${d.crop.h} at (${d.crop.x},${d.crop.y})`;
     fit($('#dMN'), d.r.mn.diag.img); fit($('#dTM'), d.r.tm.diag.img);
     const s = (x) => `${JSON.stringify(x.shape)} ${x.dtype}, min ${x.min.toFixed(3)}, max ${x.max.toFixed(3)}`;
-    $('#dMNCap').textContent = 'MobileNetV2 input: stretch, bilinear, /127.5−1';
+    $('#dMNCap').textContent = `MobileNetV2 input: stretch, ${opt.mnres.value === 'aa' ? 'antialiased bilinear' : 'bilinear'}, /127.5−1`;
     $('#dTMCap').textContent = `TM input: ${opt.tm.value === 'native' ? 'centre square, bicubic' : 'stretch, bicubic'}, /127.5−1`;
     $('#dInfo').textContent = [
       `backend        ${tf.getBackend()}`,
@@ -507,6 +514,7 @@
       `MNV2 input     ${s(d.r.mn.diag)}`,
       `TM input       ${s(d.r.tm.diag)}`,
       `channel order  RGB (canvas RGBA, alpha dropped)`,
+      `brightness     region ${lastFrame.rawLum.toFixed(0)}/255 → ×${lastFrame.gain.toFixed(2)}${opt.expo.checked ? '' : ' (auto exposure off)'} · dataset ${PSLPre.DATASET_LUMA}`,
       `hand finder    ${d.dms.toFixed(1)} ms`,
       `crop+read      ${d.pre.toFixed(1)} ms`,
       `MNV2 forward   ${d.r.mn.ms.toFixed(1)} ms`,

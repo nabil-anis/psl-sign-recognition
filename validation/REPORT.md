@@ -1,5 +1,7 @@
 # PSL website audit: live-camera accuracy
 
+> Update: see section 10 for the follow-up after the first deploy (old cached code, dark/noisy webcam images).
+
 Date: 2026-12-14 · Branch `claude/beautiful-thompson-qvk491` · No model weights, test images, splits or published results were changed.
 
 ## 0. What could and could not be checked
@@ -167,3 +169,33 @@ On a real GPU these are expected to be much faster. The page shows the measured 
 * The orientation default assumes a right-handed signer when no hand is detected. "Auto" handles left hands only when the hand finder is running.
 * The models were trained on 57 signers against plain walls. Busy backgrounds, low light, motion blur and very different skin tones or camera optics remain outside the training distribution, and no preprocessing change fixes that. If real webcam accuracy stays low after the framing fix, the next step would be collecting webcam-style training data and retraining, which needs your approval and was not done.
 * Live-camera behaviour was verified with synthetic video only.
+
+## 10. Follow-up: "it predicts Pay for almost every letter"
+
+Reported after the first deploy. Three findings, all reproduced here.
+
+**a) No letter is hard-coded.** No class name or index appears in the live code, and blank inputs don't give "Pay" (black → Seen/Chay, grey → Chay). "Pay" is where both models land on **dark and noisy** images: at 25% brightness, TM predicts Pay for 43 of 124 test photos. With heavy noise, MNV2 predicts Pay for 46 of 124.
+
+**b) The deployed service worker was cache-first.** After a deploy, the first reload still ran the old `app.js`, which uses the old whole-camera-view pipeline. This was reproduced with the v2 service worker: the new `app.js` was not served on the first reload. With v3 it is.
+
+On a dark, noisy fake-camera video (`smoke_camera_dark_*.json`) the old pipeline gave TM = **"Pay" on every frame for 60 s**, across six different signs. The new pipeline read Alif, Bay, Chay and Pay correctly; Dal and Ray were often wrong or "Uncertain".
+
+**c) Webcam lighting.** The dataset photos are bright (mean luminance 165/255) and clean. Added for the live camera only, both on by default and both switchable:
+* **Auto exposure:** one gain on the hand region so its mean luminance is 165, capped at 4×.
+* **Antialiased shrink for MNV2:** averages sensor noise. The JS Pillow-style triangle filter differs from TF's antialiased bilinear by 0.22 grey levels on average.
+
+Measured with the real browser code on the 124 test photos, drawn 480 px tall and then degraded (`browser_lighting.json`). Correct out of 124:
+
+| Condition | TM old | TM + exposure | TM live | MNV2 old | MNV2 + exposure | MNV2 live |
+|---|---|---|---|---|---|---|
+| clean | 101 | 103 | 112 | 104 | 103 | 104 |
+| 50% brightness | 102 | 103 | 112 | 112 | 103 | 103 |
+| 30% brightness | 79 | 101 | 112 | 101 | 105 | 103 |
+| noise sd 20 | 83 | 84 | 101 | 97 | 97 | 107 |
+| 45% brightness + noise 12 + warm light | 70 | 78 | 94 | 82 | 90 | 100 |
+
+* "TM live" also includes the TM centre-square crop. Its clean-photo gain (§5.2) is not significant on its own.
+* These are simulated conditions, not a real webcam.
+* Noise is only partly recovered. Very dim, grainy video remains a limitation of models trained on clean phone photos.
+
+The page also warns "Too dark: add light in front of you" when the region's luminance is below 60/255, shows the brightness and the applied gain in the diagnostic panel, and shows a "Camera pipeline v3" line so you can confirm you're not on a cached copy.

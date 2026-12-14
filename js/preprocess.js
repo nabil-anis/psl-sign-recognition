@@ -31,10 +31,12 @@
     return 0;
   }
 
-  function coeffs(inSize, outSize) {
+  function triangle(x) { x = Math.abs(x); return x < 1 ? 1 - x : 0; }   // Pillow BILINEAR
+
+  function coeffs(inSize, outSize, filter = bicubic, radius = 2) {
     const scale = inSize / outSize;
     const filterscale = Math.max(scale, 1);
-    const support = 2 * filterscale;
+    const support = radius * filterscale;
     const bounds = new Int32Array(outSize * 2);
     const ksize = Math.ceil(support) * 2 + 1;
     const kk = new Float64Array(outSize * ksize);
@@ -46,7 +48,7 @@
       xmax -= xmin;
       let ww = 0;
       const k = new Float64Array(xmax);
-      for (let x = 0; x < xmax; x++) { const w = bicubic((x + xmin - center + 0.5) * ss); k[x] = w; ww += w; }
+      for (let x = 0; x < xmax; x++) { const w = filter((x + xmin - center + 0.5) * ss); k[x] = w; ww += w; }
       for (let x = 0; x < xmax; x++) {
         const v = ww !== 0 ? k[x] / ww : k[x];
         kk[xx * ksize + x] = v < 0 ? Math.trunc(-0.5 + v * ONE) : Math.trunc(0.5 + v * ONE);
@@ -59,8 +61,8 @@
   const clip8 = (v) => { v = Math.floor(v / ONE); return v < 0 ? 0 : v > 255 ? 255 : v; };
 
   // RGBA ImageData -> Uint8 RGB, w x h, exactly like Pillow's Image.resize(BICUBIC)
-  function pilResize(data, inW, inH, outW, outH) {
-    const H = coeffs(inW, outW), V = coeffs(inH, outH);
+  function pilResize(data, inW, inH, outW, outH, filter = bicubic, radius = 2) {
+    const H = coeffs(inW, outW, filter, radius), V = coeffs(inH, outH, filter, radius);
     const tmp = new Uint8Array(outW * inH * 3);
     for (let y = 0; y < inH; y++) {
       for (let xx = 0; xx < outW; xx++) {
@@ -130,11 +132,38 @@
     return out;
   }
 
+  // Live camera only: antialiased (area-averaging) bilinear shrink. Training used plain
+  // bilinear on clean phone photos; on noisy webcam pixels averaging removes much of the
+  // sensor noise. Measured: clean test photos 103 vs 105/124, with noise 108 vs 96/124
+  // (validation/REPORT.md, section 10).
+  function forMobileNetV2Antialiased(img) {
+    const rgb = pilResize(img.data, img.width, img.height, SIZE, SIZE, triangle, 1);
+    return tf.tidy(() => tf.tensor3d(rgb, [SIZE, SIZE, 3], 'int32').toFloat().div(127.5).sub(1).expandDims(0));
+  }
+
+  // Live camera only: one gain for all channels so the region's mean luminance matches the
+  // dataset photos (165/255, measured on the 124 test images), capped at 4x. Colour balance
+  // and contrast shape are kept; only exposure changes. Returns a new ImageData + the gain.
+  const DATASET_LUMA = 165;
+  function lumaMean(img) {
+    const d = img.data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    return s / (d.length / 4);
+  }
+  function normaliseExposure(img, target = DATASET_LUMA, maxGain = 4) {
+    const lum = lumaMean(img), gain = Math.min(target / Math.max(lum, 1), maxGain);
+    const out = new ImageData(img.width, img.height), s = img.data, d = out.data;
+    for (let i = 0; i < s.length; i += 4) {
+      d[i] = Math.min(255, s[i] * gain + 0.5); d[i + 1] = Math.min(255, s[i + 1] * gain + 0.5); d[i + 2] = Math.min(255, s[i + 2] * gain + 0.5); d[i + 3] = 255;
+    }
+    return { img: out, gain, lum };
+  }
+
   function forMobileNetV2(img) {          // img: ImageData
     return tf.tidy(() => tf.image
       .resizeBilinear(tf.browser.fromPixels(img).toFloat(), [SIZE, SIZE], false, true)
       .div(127.5).sub(1).expandDims(0));
   }
 
-  global.PSLPre = { pixels, pilResize, centreSquare, forTeachableMachine, forTeachableMachineNative, forMobileNetV2, inputToImageData, SIZE };
+  global.PSLPre = { pixels, pilResize, centreSquare, forTeachableMachine, forTeachableMachineNative, forMobileNetV2, forMobileNetV2Antialiased, normaliseExposure, lumaMean, inputToImageData, SIZE, DATASET_LUMA };
 })(window);

@@ -431,6 +431,68 @@
    "found": 120
   }
  },
+ "lighting": {
+  "clean": {
+   "tm_site": 101,
+   "tm_expo": 103,
+   "tm_live": 112,
+   "mn_site": 104,
+   "mn_expo": 103,
+   "mn_live": 104,
+   "pay_old": {
+    "tm": 12,
+    "mn": 14
+   }
+  },
+  "dim50": {
+   "tm_site": 102,
+   "tm_expo": 103,
+   "tm_live": 112,
+   "mn_site": 112,
+   "mn_expo": 103,
+   "mn_live": 103,
+   "pay_old": {
+    "tm": 13,
+    "mn": 12
+   }
+  },
+  "dim30": {
+   "tm_site": 79,
+   "tm_expo": 101,
+   "tm_live": 112,
+   "mn_site": 101,
+   "mn_expo": 105,
+   "mn_live": 103,
+   "pay_old": {
+    "tm": 26,
+    "mn": 13
+   }
+  },
+  "noise20": {
+   "tm_site": 83,
+   "tm_expo": 84,
+   "tm_live": 101,
+   "mn_site": 97,
+   "mn_expo": 97,
+   "mn_live": 107,
+   "pay_old": {
+    "tm": 17,
+    "mn": 14
+   }
+  },
+  "dim45_noise12_warm": {
+   "tm_site": 70,
+   "tm_expo": 78,
+   "tm_live": 94,
+   "mn_site": 82,
+   "mn_expo": 90,
+   "mn_live": 100,
+   "pay_old": {
+    "tm": 28,
+    "mn": 20
+   }
+  }
+ },
  "python_tm": 104,
  "python_mn": 105
 }

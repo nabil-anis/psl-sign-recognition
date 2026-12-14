@@ -125,6 +125,18 @@ if z:
         S['zoom'][zz] = {'full_tm': a, 'full_mn': b, 'hand_tm': c, 'hand_mn': d, 'found': found}
         say(f'| {zz} | {pct(a[0], a[1])} | {pct(b[0], b[1])} | {pct(c[0], c[1])} | {pct(d[0], d[1])} | {found}/124 |')
 
+lt = load('browser_lighting.json')
+if lt:
+    say('\n## Webcam-like lighting on the 124 test photos (480 px tall, then degraded)')
+    say('| condition | TM old path | TM + exposure | TM live path | MNV2 old path | MNV2 + exposure | MNV2 live path | "Pay" predictions old (TM / MNV2) |')
+    say('|---|---|---|---|---|---|---|---|')
+    S['lighting'] = {}
+    for k, rows in lt['runs'].items():
+        r = {f'{m}_{v}': score(rows, v, m, False)[0] for m in ('tm', 'mn') for v in ('site', 'expo', 'live')}
+        pay = {m: sum(1 for x in rows if C[am(x['site'][m])] == 'Pay') for m in ('tm', 'mn')}
+        S['lighting'][k] = {**r, 'pay_old': pay}
+        say(f"| {k} | {r['tm_site']} | {r['tm_expo']} | {r['tm_live']} | {r['mn_site']} | {r['mn_expo']} | {r['mn_live']} | {pay['tm']} / {pay['mn']} |")
+
 ex = load('browser_extra.json')
 if ex:
     for key, rows in (('full frame', ex['rows']), ('hand crop', ex['hand'])):

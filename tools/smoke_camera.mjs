@@ -1,6 +1,7 @@
 // End-to-end smoke test of the live camera path with Chromium's fake camera.
 //
-//   node tools/smoke_camera.mjs path/to/video.y4m [seconds] [framing: hand|fixed]
+//   node tools/smoke_camera.mjs path/to/video.y4m [seconds] [framing: hand|fixed] [id=value ...] [--tag name]
+//   e.g. optExpo=false optMNRes=train   (ids of the camera settings in index.html)
 //
 // The .y4m file is played as the webcam. The script opens the real page, switches to the
 // Camera tab, turns on the diagnostic panel, and every 500 ms records what the page shows
@@ -16,7 +17,11 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const [video, secs = '20', framing = 'hand'] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const tagAt = argv.indexOf('--tag'); const tag = tagAt >= 0 ? argv.splice(tagAt, 2)[1] : null;
+const sets = argv.filter((a) => a.includes('=')).map((a) => a.split('='));
+const [video, secs = '20', framing = 'hand'] = argv.filter((a) => !a.includes('='));
+const name = tag || framing;
 if (!video) { console.error('usage: node tools/smoke_camera.mjs video.y4m [seconds] [hand|fixed]'); process.exit(1); }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
@@ -37,6 +42,10 @@ await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.locator('#demo').scrollIntoViewIfNeeded();
 await page.click('#srcTabs [data-src=camera]');
 await page.selectOption('#optFrame', framing);
+for (const [id, v] of sets) {
+  const kind = await page.$eval('#' + id, (e) => e.type);
+  if (kind === 'checkbox') await page.setChecked('#' + id, v === 'true'); else await page.selectOption('#' + id, v);
+}
 await page.check('#optDiag');
 const samples = [];
 const t0 = Date.now();
@@ -54,10 +63,10 @@ while (Date.now() - t0 < +secs * 1000) {
     info: document.querySelector('#dInfo').textContent,
   })));
 }
-await page.locator('#demo').screenshot({ path: path.join(ROOT, 'validation', `smoke_camera_${framing}.png`) });
+await page.locator('#demo').screenshot({ path: path.join(ROOT, 'validation', `smoke_camera_${name}.png`) });
 await page.click('#srcTabs [data-src=samples]');
 await page.waitForTimeout(500);
 const after = await page.evaluate(() => ({ videoSrc: !!document.querySelector('#stageVideo').srcObject, tensors: tf.memory().numTensors }));
-fs.writeFileSync(path.join(ROOT, 'validation', `smoke_camera_${framing}.json`), JSON.stringify({ video: path.basename(video), framing, errors, samples, after }, null, 1));
+fs.writeFileSync(path.join(ROOT, 'validation', `smoke_camera_${name}.json`), JSON.stringify({ video: path.basename(video), framing, settings: Object.fromEntries(sets), errors, samples, after }, null, 1));
 console.log(JSON.stringify({ errors, n: samples.length, first: samples[2], last: samples.at(-1), after }, null, 1));
 await browser.close(); server.close();

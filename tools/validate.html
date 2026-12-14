@@ -73,7 +73,25 @@ const PREP = {
   mn_255: (px) => tf.tidy(() => PSLPre.forMobileNetV2(px).add(1).mul(127.5)),
   tm_double: (px) => tf.tidy(() => PSLPre.forTeachableMachine(px).div(127.5).sub(1)),
   mn_double: (px) => tf.tidy(() => PSLPre.forMobileNetV2(px).div(127.5).sub(1)),
+  // the live-camera defaults: auto exposure, TM centre square, MNV2 antialiased shrink
+  tm_live: (px) => PSLPre.forTeachableMachineNative(PSLPre.normaliseExposure(px).img),
+  mn_live: (px) => PSLPre.forMobileNetV2Antialiased(PSLPre.normaliseExposure(px).img),
+  tm_expo: (px) => PSLPre.forTeachableMachine(PSLPre.normaliseExposure(px).img),
+  mn_expo: (px) => PSLPre.forMobileNetV2(PSLPre.normaliseExposure(px).img),
 };
+// Simulated webcam degradation, applied to the pixels before any preprocessing:
+// brightness gain, warm cast and Gaussian sensor noise (seeded, so runs are repeatable).
+function degrade(px, { gain = 1, noise = 0, seed = 1, cast = [0, 0, 0] }) {
+  let s = seed >>> 0;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  const out = new ImageData(px.width, px.height), a = px.data, d = out.data;
+  for (let i = 0; i < a.length; i += 4) {
+    for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, Math.min(255, Math.round(a[i + c] * gain + cast[c] + (noise ? noise * gauss() : 0))));
+    d[i + 3] = 255;
+  }
+  return out;
+}
 function predict(model, x) {
   const t0 = performance.now();
   const y = M[model].predict(x); const p = Array.from(y.dataSync());
@@ -83,7 +101,7 @@ function predict(model, x) {
 function stats(x) { return tf.tidy(() => ({ min: x.min().dataSync()[0], max: x.max().dataSync()[0], mean: x.mean().dataSync()[0], shape: x.shape, dtype: x.dtype })); }
 
 // One image, many variants. geom: {mirror, zoom (hand-region scale inside a 3:4 frame), handcrop}
-async function evalImage(src, { variants = ['site'], mirror = false, zoom = 0, handcrop = false, want = {} } = {}) {
+async function evalImage(src, { variants = ['site'], mirror = false, zoom = 0, handcrop = false, want = {}, deg = null, upscale = 0 } = {}) {
   const img = await loadImg(src);
   let px, info = {};
   if (zoom) {
@@ -93,7 +111,12 @@ async function evalImage(src, { variants = ['site'], mirror = false, zoom = 0, h
     const w = img.naturalWidth, h = img.naturalHeight;
     const place = { x: Math.round((W - w) / 2), y: H - h, w, h };   // arm enters from the bottom edge
     px = imageData(img, { canvasW: Math.max(W, w), canvasH: H, place: { ...place, x: Math.round((Math.max(W, w) - w) / 2) }, fill: edgeColour(img), mirror });
+  } else if (upscale) {
+    // draw the photo at `upscale` px tall, like a webcam hand region before the 224 resize
+    const H = upscale, W = Math.round(img.naturalWidth * H / img.naturalHeight);
+    px = imageData(img, { canvasW: W, canvasH: H, place: { x: 0, y: 0, w: W, h: H }, mirror });
   } else px = imageData(img, { mirror });
+  if (deg) px = degrade(px, deg);
   if (handcrop) {
     cv.width = px.width; cv.height = px.height; cx.putImageData(px, 0, 0);
     const det = await PSLHand.detect(cv);
