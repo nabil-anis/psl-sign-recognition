@@ -124,18 +124,19 @@
               <option value="hand" selected>Find my hand (MediaPipe) and frame it like the dataset</option>
               <option value="fixed">Fixed: whole camera view (original behaviour)</option>
             </select></label>
-          <label>Orientation
+          <label>Camera
+            <select id="optCam"><option value="">Default camera</option></select></label>
+          <label>Orientation (the models see exactly the chosen view)
             <select id="optFlip">
-              <option value="auto" selected>Auto: decided once from your hand, then kept fixed</option>
-              <option value="mirror">Mirrored, as shown on screen</option>
-              <option value="raw">Raw camera image</option>
+              <option value="mirror" selected>Mirrored, as on screen (right-handed signers)</option>
+              <option value="raw">Not mirrored (left-handed signers)</option>
             </select></label>
           <label>Teachable Machine input
             <select id="optTM">
               <option value="native" selected>Native: centre square crop (as Teachable Machine trains)</option>
               <option value="paper">As evaluated in the paper: stretch to square</option>
             </select></label>
-          <label class="chk"><input type="checkbox" id="optExpo" checked> Brighten the hand region only when it is too dark</label>
+          <label class="chk"><input type="checkbox" id="optExpo"> Brighten the hand region when it is too dark (off = images exactly as captured)</label>
           <label>MobileNetV2 resize
             <select id="optMNRes">
               <option value="train" selected>As trained: plain bilinear</option>
@@ -146,7 +147,7 @@
           <label>Letter I'm signing (to score the models live)
             <select id="camTarget" class="letterSel"><option value="">— not scoring —</option></select></label>
           <label class="chk"><input type="checkbox" id="optDiag"> Show diagnostic panel</label>
-          <p class="note">Camera pipeline v4 (hand framing, fixed orientation, brighten-if-dark). If you don't see this line, reload the page: your browser is showing a cached copy.</p>
+          <p class="note">Camera pipeline v5 (hand framing, manual orientation, no image enhancement by default). If you don't see this line, reload the page: your browser is showing a cached copy.</p>
           <p class="note">Confidence is the model's own softmax score, averaged over the last second. It is not accuracy, and the threshold does not make a model more accurate: it only decides when the page says “Uncertain” instead of naming a letter.</p>
         </div>
         <div class="uplab" id="upLab" hidden>
@@ -164,14 +165,14 @@
       <div class="results">
         <div class="truth rv" id="truth"><span>Choose an image to see what each model thinks.</span></div>
         <article class="panel model mnc idle rv" style="--d:1" id="cardMN">
-          <header><h3>Custom MobileNetV2</h3><span class="tag">ImageNet backbone · 9.3 MB</span></header>
+          <header><h3>Custom MobileNetV2</h3><span class="tag">ImageNet backbone · 9.3 MB</span><span class="srcbadge">—</span></header>
           <div class="top"><div class="g"><span>·</span></div><div class="name">—<small>top prediction</small></div><div class="conf">—<small>confidence</small></div></div>
           <div class="bars"></div>
           <div class="livemeta" hidden></div>
           <footer><span class="lat">—</span><span>input 224 × 224, bilinear</span></footer>
         </article>
         <article class="panel model tmc idle rv" style="--d:2" id="cardTM">
-          <header><h3>Teachable Machine</h3><span class="tag">MobileNetV2 α 0.35 · 2.3 MB</span></header>
+          <header><h3>Teachable Machine</h3><span class="tag">MobileNetV2 α 0.35 · 2.3 MB</span><span class="srcbadge">—</span></header>
           <div class="top"><div class="g"><span>·</span></div><div class="name">—<small>top prediction</small></div><div class="conf">—<small>confidence</small></div></div>
           <div class="bars"></div>
           <div class="livemeta" hidden></div>

@@ -157,6 +157,7 @@
     return loading;
   }
 
+  function setCardSource(text) { for (const k of ['mn', 'tm']) $('.srcbadge', cards[k]).textContent = text; }
   // `over` replaces the headline (used by the live camera's "Uncertain" state).
   function render(k, probs, truthIdx, ms, over) {
     const card = cards[k];
@@ -204,6 +205,7 @@
     updateLiveLatency();
     if (raw) return { pm, pt, msm, mst };
     const ti = meta ? idxOf(meta.label) : -1;
+    setCardSource(meta ? 'Test-set image · labelled' : 'Uploaded image');
     const a = render('mn', pm, ti, msm), b = render('tm', pt, ti, mst);
     if (!quiet) showVerdict(meta, a, b);
     return { pm, pt, mnTop: a, tmTop: b };
@@ -356,13 +358,28 @@
   const guide = $('#guide'), guideText = $('#guideText');
   const overlay = $('#overlay'), octx = overlay.getContext('2d');
   const camCtl = $('#camCtl');
-  const opt = { frame: $('#optFrame'), flip: $('#optFlip'), tm: $('#optTM'), thr: $('#optThr'), diag: $('#optDiag'), expo: $('#optExpo'), mnres: $('#optMNRes') };
+  const opt = { frame: $('#optFrame'), flip: $('#optFlip'), tm: $('#optTM'), thr: $('#optThr'), diag: $('#optDiag'), expo: $('#optExpo'), mnres: $('#optMNRes'), cam: $('#optCam') };
+  async function listCameras() {    // labels are only available after permission is granted
+    try {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      const cur = opt.cam.value;
+      opt.cam.innerHTML = '<option value="">Default camera</option>' + cams.map((c, i) => `<option value="${c.deviceId}">${c.label || 'Camera ' + (i + 1)}</option>`).join('');
+      opt.cam.value = cams.some((c) => c.deviceId === cur) ? cur : '';
+      opt.cam.closest('label').hidden = cams.length < 2;
+    } catch (e) { /* enumerateDevices unsupported: keep default */ }
+  }
+  opt.cam.addEventListener('change', () => { if (mode === 'camera') { stopCamera(); startCamera(); } });
   const grab = document.createElement('canvas'), gctx = grab.getContext('2d', { willReadFrequently: true });
   const diagBox = $('#diag');
   let camGen = 0, handState = 'unknown', lastFrame = null;
-  const ORIENT_FRAMES = 8;
-  const orient = { votes: [], decided: null };
-  const resetOrient = () => { orient.votes = []; orient.decided = null; };
+  // recent handedness as it appears in the classified (possibly mirrored) image; informational
+  const orient = { votes: [] };
+  const resetOrient = () => { orient.votes = []; };
+  const orientHint = () => {
+    if (orient.votes.length < 15) return '';
+    const right = orient.votes.filter((h) => h === 'Right').length / orient.votes.length;
+    return right < 0.25 ? 'Your hand looks reversed compared with the training photos: try the other Orientation setting.' : '';
+  };
 
   function setGuide(state, hold = 0, text) {
     guide.dataset.state = state;
@@ -372,6 +389,9 @@
   opt.thr.addEventListener('input', () => ($('#thrOut').textContent = Math.round(opt.thr.value * 100) + '%'));
   opt.diag.addEventListener('change', () => { diagBox.hidden = !(opt.diag.checked && mode === 'camera'); });
   for (const k of ['frame', 'flip', 'tm', 'expo', 'mnres']) opt[k].addEventListener('change', () => { stab.mn.reset(); stab.tm.reset(); resetOrient(); });
+  // preview orientation = model-input orientation
+  const syncPreview = () => video.classList.toggle('raw', opt.flip.value !== 'mirror');
+  opt.flip.addEventListener('change', syncPreview); syncPreview();
   C.forEach((c) => $('#dLabel').insertAdjacentHTML('beforeend', `<option value="${c.name}">${c.name} ${c.glyph}</option>`));
 
   // Rolling-window stabiliser for one model.
@@ -423,8 +443,8 @@
     octx.clearRect(0, 0, overlay.width, overlay.height);
     if (!box) return;
     const s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2;
-    const rawX = mirrored ? vw - box.x - box.w : box.x;               // back to camera pixels
-    const left = r.width - (ox + (rawX + box.w) * s);                 // screen shows the mirror image
+    // the preview shows the same orientation as the classified image, so the box maps directly
+    const left = ox + box.x * s;
     octx.save(); octx.scale(dpr, dpr);
     octx.setLineDash([7, 5]); octx.lineWidth = 2;
     octx.strokeStyle = state === 'ok' ? 'rgba(255,255,255,.95)' : 'rgba(255,190,120,.95)';
@@ -459,9 +479,12 @@
   let prevRaw = { mn: -1, tm: -1 }, prevShown = { mn: -1, tm: -1 };
   $('#camTarget').addEventListener('change', () => { prevShown = { mn: -1, tm: -1 }; stab.mn.reset(); stab.tm.reset(); });
 
+  let lastVideoTime = -1;
   async function frameTick(gen) {
     const vw = video.videoWidth, vh = video.videoHeight;
-    if (!vw || !vh) return;
+    if (!vw || !vh || video.readyState < 2) return;            // no decoded frame yet
+    if (video.currentTime === lastVideoTime) return;          // same frame as last tick: skip
+    lastVideoTime = video.currentTime;
     const t0 = performance.now();
     if (grab.width !== vw || grab.height !== vh) { grab.width = vw; grab.height = vh; }
     gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.drawImage(video, 0, 0, vw, vh);   // raw camera pixels
@@ -475,23 +498,16 @@
       dms = performance.now() - d0;
       if (gen !== camGen) return;
     }
-    // Orientation. MediaPipe labels 123 of the 124 test photos "Right" (validation/summary.json),
-    // so "auto" flips the frame when it sees a "Left" hand. Without a detection it assumes the
-    // common case, a right hand in front of a selfie camera, which needs the mirror image.
-    // Orientation is decided once per camera session (majority of the first detections) and
-    // then kept: deciding per frame let a flickering handedness guess flip the image back
-    // and forth between frames, which scrambles the models' smoothed output.
-    const f = opt.flip.value;
-    if (f === 'auto' && det && orient.decided === null) {
-      orient.votes.push(det.handedness);
-      if (orient.votes.length >= ORIENT_FRAMES) {
-        const left = orient.votes.filter((h) => h === 'Left').length;
-        orient.decided = left * 2 > orient.votes.length;     // true = mirror
-        stab.mn.reset(); stab.tm.reset();
-      }
+    // Orientation is a manual setting and never changes between frames. Default: mirrored,
+    // so the models see exactly the on-screen preview. Evidence: MediaPipe (which assumes
+    // selfie-mirrored input) labels 123/124 test photos "Right"; a right hand in a mirrored
+    // selfie view is also "Right". The handedness guess is only used for a hint below.
+    const mirrored = opt.flip.value === 'mirror';
+    if (det) {
+      // det comes from the raw frame; mirroring the frame swaps the handedness label
+      orient.votes.push(mirrored ? (det.handedness === 'Left' ? 'Right' : 'Left') : det.handedness);
+      if (orient.votes.length > 30) orient.votes.shift();
     }
-    const mirrored = f === 'mirror' || (f === 'auto' && (orient.decided !== null ? orient.decided
-      : det ? det.handedness === 'Left' : true));
     if (mirrored) { gctx.setTransform(-1, 0, 0, 1, vw, 0); gctx.drawImage(video, 0, 0, vw, vh); gctx.setTransform(1, 0, 0, 1, 0, 0); }
     if (det && mirrored) det.box = { ...det.box, x: vw - det.box.x - det.box.w };
 
@@ -550,7 +566,7 @@
       const [who, s, other] = sm.shown !== -1 ? ['<span class="mn">MobileNetV2</span>', sm, 'Teachable Machine'] : ['<span class="tm">Teachable Machine</span>', st, 'MobileNetV2'];
       truth.innerHTML = `<span>${who} reads ${letter(s.shown)}; ${other} is uncertain</span><span class="verdict">partial</span>`;
     } else {
-      truth.innerHTML = `<span>${hint && feedback !== 'ok' ? hint + '. ' : ''}Uncertain: hold the sign still${feedback === 'ok' ? '' : ''}.</span><span class="verdict">uncertain</span>`;
+      truth.innerHTML = `<span>${hint && feedback !== 'ok' ? hint + '. ' : ''}Uncertain: hold the sign still. ${orientHint()}</span><span class="verdict">uncertain</span>`;
     }
     for (const k of ['mn', 'tm']) {
       const raw = argmax(r[k].p);
@@ -578,7 +594,7 @@
       const c = $('#dRaw').getContext('2d'); c.setLineDash([5, 4]); c.strokeStyle = '#c96442'; c.lineWidth = 2;
       c.strokeRect(g.ox + d.crop.x * g.s, g.oy + d.crop.y * g.s, d.crop.w * g.s, d.crop.h * g.s);
     }
-    $('#dRawCap').textContent = `frame ${d.vw}×${d.vh} · ${d.mirrored ? 'mirrored' : 'raw orientation'}${opt.flip.value === 'auto' ? (orient.decided === null ? ` (deciding ${orient.votes.length}/${ORIENT_FRAMES})` : ' (locked)') : ''}`;
+    $('#dRawCap').textContent = `frame ${d.vw}×${d.vh} · ${d.mirrored ? 'mirrored (as on screen)' : 'not mirrored'}`;
     if (!d.r) { $('#dInfo').textContent = `no hand detected (detector ${d.dms.toFixed(1)} ms)`; return; }
     fit($('#dCrop'), lastFrame.px);
     $('#dCropCap').textContent = `region ${d.crop.w}×${d.crop.h} at (${d.crop.x},${d.crop.y})`;
@@ -599,6 +615,9 @@
       `MNV2 forward   ${d.r.mn.ms.toFixed(1)} ms`,
       `TM forward     ${d.r.tm.ms.toFixed(1)} ms (incl. JS bicubic resize before)`,
       `threshold      ${Math.round(opt.thr.value * 100)}%`,
+      `orientation    ${d.mirrored ? 'mirrored = preview' : 'not mirrored'} · hand looks ${orient.votes.length ? Math.round(100 * orient.votes.filter((h) => h === 'Right').length / orient.votes.length) + '% like the training photos (Right)' : '—'}`,
+      `models agree   ${argmax(d.r.mn.p) === argmax(d.r.tm.p) ? 'yes (raw top-1)' : 'no (raw top-1)'} · shown: MNV2 ${d.sm.shown === -1 ? 'Uncertain' : C[d.sm.shown].name}, TM ${d.st.shown === -1 ? 'Uncertain' : C[d.st.shown].name}`,
+      `stable         MNV2 ${(d.sm.stability * 100).toFixed(0)}% · TM ${(d.st.stability * 100).toFixed(0)}% of recent frames agree`,
     ].join('\n');
     $('#dProbs').textContent = 'idx class    MNV2 raw  smooth | TM raw  smooth\n' + C.map((c, i) =>
       `${String(i).padStart(2)}  ${c.name.padEnd(5)} ${(d.r.mn.p[i] * 100).toFixed(1).padStart(6)}% ${(d.sm.mean[i] * 100).toFixed(1).padStart(6)}% | ${(d.r.tm.p[i] * 100).toFixed(1).padStart(5)}% ${(d.st.mean[i] * 100).toFixed(1).padStart(6)}%`).join('\n');
@@ -629,7 +648,8 @@
     if (camRequest) return camRequest;
     camRequest = (async () => {
       try {
-        return await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' }, audio: false });
+        const id = opt.cam.value;
+        return await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }) }, audio: false });
       } catch (e) {
         if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
         console.warn('camera: first attempt failed, retrying with { video: true }', e);
@@ -641,6 +661,7 @@
     return camRequest;
   }
   function resetCards(text) {   // clear results from another tab so they can't be mistaken for camera output
+    setCardSource('—');
     for (const k of ['mn', 'tm']) {
       const card = cards[k];
       card.classList.add('idle'); card.classList.remove('uncertain');
@@ -688,7 +709,9 @@
       setGuide('search', 0, 'Loading the hand finder…');
       try { await PSLHand.load('VIDEO'); } catch (e) { console.error(e); handState = 'failed'; setStatus('Hand finder unavailable; using the whole camera view.', false); }
     }
-    stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 }; resetOrient();
+    stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 }; resetOrient(); lastVideoTime = -1;
+    setCardSource('Live camera');
+    listCameras();
     setTMNote();
     const loop = async () => {
       if (gen !== camGen || !camStream) return;

@@ -1,6 +1,6 @@
 # PSL website audit: live-camera accuracy
 
-> Update: see section 10 for the follow-up after the first deploy (old cached code, dark/noisy webcam images).
+> Update: see section 10 for the follow-up after the first deploy (old cached code, dark/noisy webcam images), and section 12 for the final corrective pass (manual orientation, no image enhancement by default, per-image Keras vs browser table, automated site tests). Where §3 and §12 differ, §12 is current.
 
 Date: 2026-12-14 · Branch `claude/beautiful-thompson-qvk491` · No model weights, test images, splits or published results were changed.
 
@@ -53,14 +53,14 @@ So every new measurement below uses the 360 px copies. They are the same photos 
 
 1. **Grab one frame per tick** into a canvas. Both models classify those same pixels.
 2. **Find the hand** (default; "Fixed" restores the old whole-view behaviour). If no hand is found, nothing is classified and the page says so.
-3. **Set the orientation.** "Auto" mirrors the frame if MediaPipe sees a "Left" hand, so the image matches the dataset's apparent handedness. Without a detection, it mirrors (the right-handed selfie case). "Mirrored" and "Raw" can be forced.
+3. **Orientation is a manual setting** (§12.1). Default: mirrored, exactly as the preview shows it. "Not mirrored" is for left-handed signers, and then the preview is un-mirrored too. The orientation never changes from frame to frame.
 4. **Crop** to the dataset-framed region. The guide warns "Move your hand closer" if the hand is under 18% of the short side, and asks you to re-centre if more than 15% of the region falls outside the frame.
 5. **Preprocess separately per model.**
    * MNV2: stretch with bilinear resize (as in training).
    * TM: centre square with bicubic resize ("Native", the default) or stretch ("As evaluated in the paper").
 6. **Stabilise each model separately.**
    * Averages the probabilities over the last 1 s (always at least 3 frames, at most 3 s old).
-   * Names a letter only when all of these hold: averaged confidence ≥ threshold (default 60%, adjustable), ≥ 60% of frames agree, the letter has led for ≥ 600 ms, and there are ≥ 3 frames.
+   * Names a letter only when all of these hold: averaged confidence ≥ threshold (default 50%, adjustable), ≥ 60% of frames agree, the letter has led for ≥ 600 ms, and there are ≥ 3 frames.
    * Hysteresis of 0.1 prevents flicker.
    * Otherwise the card shows **Uncertain**, with the best guess in small text.
    * Each card shows the top 3, a stability bar, the forward-pass time and the model name.
@@ -212,3 +212,94 @@ Before this change, the predictions, confidences and per-image timings in the de
   * Camera: every classified frame is scored (per-frame top-1), plus one attempt each time a model commits to a letter, with a per-letter breakdown.
 
 The published efficiency figures (NVIDIA T4) remain the research benchmark; the line under them shows this device's measured latency.
+
+## 12. Final corrective pass
+
+Each change since the first audit was reviewed again against the brief. "Simulated camera" below means Chromium's fake camera playing a synthetic video made from test photos. It is not a real webcam.
+
+### 12.1 Review of the earlier changes
+
+| Change | Decision | Reason |
+|---|---|---|
+| Single camera request + retry, "Try again" button | **Kept** | Fixes a real race: two `getUserMedia` calls were reproduced in the old code (§11). Test 5 shows exactly 1 per start. |
+| Stale-card clearing on mode change | **Kept**, extended | Each card now also has a source badge: "Live camera", "Test-set image · labelled" or "Uploaded image". Test 7. |
+| "Auto" orientation, locked after 8 frames | **Removed** | The brief forbids flipping based on an unstable handedness guess and forbids locking a possibly wrong orientation. Replaced by a manual setting (below). |
+| Brighten-if-dark on by default | **Off by default**, option kept | It is not part of either model's training preprocessing. It only helps under strong darkness (12.4), so it is no longer applied unless the user enables it. The "Too dark" warning stays. |
+| MNV2 bilinear (train) default, antialiased option | **Kept** | Bilinear without antialias is what `image_dataset_from_directory` did in training. The antialiased option is off by default. |
+| Threshold 60% → 50% | **Kept** | Display only: it decides when a letter is named rather than "Uncertain". Probabilities are never changed. |
+| Side-by-side cards | **Kept** | Test 12: side by side at 1360 px, stacked at 390 px. |
+| Hand framing (MediaPipe crop) | **Kept** as default, "Fixed: whole view" available | The models were trained on tight hand photos, not full scenes. The crop reproduces the dataset framing measured on the test photos (§5.4); it is not an aggressive crop. The whole-view option shows what the models do without it. |
+
+### 12.2 Orientation
+
+* A setting with two choices: **Mirrored, as on screen** (default) and **Not mirrored**. The preview follows the setting, so what is on screen is exactly what both models receive. Test 8 checks that the orientation is constant and the preview matches.
+* Why mirrored by default: MediaPipe's handedness convention assumes a mirrored selfie image. It labels 123/124 test photos "Right", and a right hand seen in a mirrored selfie view is labelled "Right" too.
+* MediaPipe's handedness guess is now used only for a hint. If over 15+ recent frames the hand mostly looks opposite to the training photos, the Uncertain message suggests trying the other setting. Nothing is ever flipped automatically. The diagnostic panel shows the orientation and the share of "Right" frames.
+* Hand detection runs on the raw camera frame, so when the page mirrors, the classified image has the opposite label. A first version of the hint had this reversed; it was caught in review before commit.
+* Check with the simulated camera, whose raw frames are themselves dataset photos: "Mirrored" reports 0% "Right" and shows the hint (`smoke_camera_v5_normal.json`), and "Not mirrored" reports 100% "Right" (`smoke_camera_v5_normal_raw.json`). For a real right-handed signer the raw frame is the mirror case, so "Mirrored" should read close to 100%. **This needs a human with a real webcam to confirm.**
+
+### 12.3 Webcam pipeline checks
+
+* No inference before the video has a decoded frame (`readyState ≥ 2`). A tick whose `currentTime` has not advanced is skipped, so a repeated frame is never classified twice.
+* Camera selector: lists the devices after permission is granted and is shown only when there are 2 or more. Changing it restarts the camera with that device.
+* Frame size: requested ideal 1280×960 and read back from `videoWidth`/`videoHeight` on every tick. The canvas matches the video exactly. Nothing is stretched before the per-model step: MNV2 stretches the crop (as in training), and TM takes its centre square (as Teachable Machine does).
+* Start/stop: 6 start/stop cycles leave the tensor count unchanged (792 each time) and no live camera tracks. There are 7 `getUserMedia` calls for 7 starts (test 14, simulated camera).
+
+### 12.4 Brightness: evidence
+
+Smoke tests with the simulated camera (`validation/smoke_camera_v5_*.json`). Runs of the displayed card, in order:
+
+* **Normal lighting, defaults** (`v5_normal`): both models name Dal, Pay and Bay in turn. There is one "Uncertain" frame at each change and no flicker, the same as before (`v4_normal`).
+* **Video darkened to 45%, with noise and a warm cast, defaults (no brightening)** (`v5_dark`; video order Alif, Bay, Chay, Dal, Pay, Ray):
+  * MNV2 is Uncertain on Alif, names Bay and Chay, says Pay for Dal and for Pay, and Zay for Ray.
+  * TM names Alif, Bay and Chay, and misses Dal and Ray the same way.
+* **Same dark video with the option on** (`v5_dark_expo`): MNV2 now names Alif too. Dal and Ray are still missed by both models.
+
+So brightening is only worth enabling in a dark room. It cannot fix the remaining dark-video errors. The earlier image tests agree (§10): no gain on clean photos, a gain at 30% brightness. That is why it is off by default.
+
+### 12.5 Keras vs browser, per image
+
+`validation/keras_vs_browser.csv` (made by `tools/keras_vs_browser.py`) has one row for each of the 124 test images: truth, Keras prediction and confidence, browser prediction and confidence, agreement, largest probability difference, and the original research prediction on the full-resolution photo.
+
+* **MNV2:** top-1 agrees 124/124. Probabilities differ by a median of 0.009, max 0.070. **Cause found:** the JPEG decoder. TensorFlow's default decoder uses a fast integer IDCT, while the browser and Pillow use the accurate one. When Python decodes with `dct_method='INTEGER_ACCURATE'`, the browser and Keras agree to a max |Δp| of **0.000003** on all 124 images. The converted model and the browser preprocessing are therefore exact. The decoder only matters for JPEG files, not for webcam frames.
+* **TM:** top-1 agrees 122/124. **Cause found:** the reference environment's Pillow 13 changed its resize order. Since Pillow 11.2, `Image.resize` runs the vertical pass first when the height shrinks more than twice as much as the width (`Resample.c`). Older Pillow, and the site's reimplementation, always run the horizontal pass first. Pixels then differ by at most 1–2 grey levels on 34 of 124 portrait images (checked directly: JS vs Pillow 13 on 4 photos; horizontal-first output is identical to Pillow's when its order is the same).
+  * The site's order is the one the original evaluation used: the browser reproduced the original `final_test_predictions.csv` on 124/124 full-resolution images (`models/test_predictions.json`).
+  * Camera frames for TM are square (centre crop), and Pillow runs the horizontal pass first for square images in every version.
+* **The 2 TM disagreements** are near-ties caused by that 1–2 level difference:
+
+  | Image | Truth | Keras (Pillow 13) | Browser |
+  |---|---|---|---|
+  | s0307-02alif | Alif | Alif 0.268 | Seen 0.280 |
+  | s0322-17zay | Zay | Daal 0.518 | Zay 0.519 |
+
+* Correct out of 124 (360 px copies): Keras TM 104, browser TM 104; Keras MNV2 105, browser MNV2 105. Equal totals alone would not prove the conversion. The per-image table and the probability differences are the evidence.
+* **Limitation:** the "Keras" model here is rebuilt from the shipped TF.js weights. The original `.h5`/`.keras` checkpoints are not in this repository. Running `tools/keras_reference.py --keras-tm … --keras-mn …` with them would close that gap.
+
+### 12.6 Automated site tests
+
+`node tools/test_site.mjs video.y4m` writes `validation/test_site.json`. Headless Chromium, SwiftShader WebGL, simulated camera:
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Both models load | pass |
+| 2 | Input [null,224,224,3], output 10, softmax sums to 1 | pass |
+| 3 | Class order Alif … Zay (alphabetical folder order) | pass |
+| 4 | Keras vs browser per image | pass (MNV2 124/124, TM 122/124, explained in 12.5) |
+| 5 | Camera starts once | pass, simulated |
+| 6 | Camera stops (no stream, 0 live tracks) | pass, simulated |
+| 7 | Mode change clears the test-set result | pass |
+| 8 | Orientation constant; preview = model input | pass, simulated |
+| 9 | Brightness not modified by default (gain 1.00 on every frame) | pass, simulated |
+| 10 | Independent preprocessing (MNV2 bilinear stretch, TM bicubic centre square) | pass |
+| 11 | No flicker: a letter never drops out and comes straight back, and never jumps directly to another letter | pass, simulated |
+| 12 | Cards side by side on desktop, stacked on mobile | pass |
+| 13 | No console errors | pass |
+| 14 | No leaks over 6 start/stop cycles | pass, simulated |
+| 15 | Real webcam, real signer | **needs human verification** |
+
+Also re-run without errors: test-set gallery (`samples_check`), uploads (`upload_check`), live session scores and live test-set run (`live_check`).
+
+### 12.7 What is still unknown
+
+* **Real-webcam accuracy is not measured.** It needs a person signing in front of a real camera. Use the session score (choose the letter you are showing) with diagnostics on, and save the frames that fail. `tools/keras_reference.py --images <folder>` then checks those exact frames in Python. If Python gives the same wrong answer, the model is the limit, not the website.
+* The full-resolution test set and the original checkpoints are not in this repository (§0).

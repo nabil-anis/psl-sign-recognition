@@ -1,0 +1,256 @@
+{
+ "video": "fake.y4m",
+ "framing": "hand",
+ "settings": {
+  "optFlip": "raw"
+ },
+ "errors": [],
+ "samples": [
+  {
+   "t": 14226.300000000047,
+   "truth": "Uncertain: hold the sign still. uncertain",
+   "mn": "Uncertain best guess Dal, not yet confident",
+   "tm": "Uncertain best guess Dal, not yet confident",
+   "mnMeta": "Top 3: Dal 39% · Bay 33% · Zay 13% stability 67% 270.1 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 66% · Bay 33% · Zay 0% stability 67% 97.4 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Hold still…",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 115×220\nMNV2 input     [1,224,224,3] float32, min -0.965, max 0.840\nTM input       [1,224,224,3] float32, min -0.992, max 0.820\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    138.1 ms\ncrop+read      7.1 ms\nMNV2 forward   270.1 ms\nTM forward     97.4 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Uncertain, TM Uncertain\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 14998,
+   "truth": "Dal د: both models agree steady",
+   "mn": "Dal top prediction",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 63% · Zay 18% · Chay 7% stability 100% 275.5 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 100% · Zay 0% · Pay 0% stability 100% 112.8 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 114×212\nMNV2 input     [1,224,224,3] float32, min -0.960, max 0.939\nTM input       [1,224,224,3] float32, min -0.976, max 0.820\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    136.3 ms\ncrop+read      5.8 ms\nMNV2 forward   275.5 ms\nTM forward     112.8 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Dal, TM Dal\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 15762.300000000047,
+   "truth": "Dal د: both models agree steady",
+   "mn": "Dal top prediction",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 64% · Zay 15% · Chay 10% stability 100% 278.5 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 100% · Zay 0% · Daal 0% stability 100% 97.2 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 108×207\nMNV2 input     [1,224,224,3] float32, min -0.985, max 0.793\nTM input       [1,224,224,3] float32, min -0.969, max 0.796\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    147.5 ms\ncrop+read      5.3 ms\nMNV2 forward   278.5 ms\nTM forward     97.2 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Dal, TM Dal\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 16386.5,
+   "truth": "Dal د: both models agree steady",
+   "mn": "Dal top prediction",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 64% · Chay 13% · Zay 12% stability 100% 270.6 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 100% · Zay 0% · Pay 0% stability 100% 107.6 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 1.00, box 113×208\nMNV2 input     [1,224,224,3] float32, min -0.965, max 0.800\nTM input       [1,224,224,3] float32, min -0.953, max 0.804\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    139.0 ms\ncrop+read      5.1 ms\nMNV2 forward   270.6 ms\nTM forward     107.6 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Dal, TM Dal\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 17133.700000000186,
+   "truth": "Teachable Machine reads Dal د; MobileNetV2 is uncertain partial",
+   "mn": "Uncertain best guess Dal, not yet confident",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 40% · Pay 32% · Chay 11% stability 67% 268.5 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 67% · Pay 31% · Alif 1% stability 67% 97.9 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.97, box 152×197\nMNV2 input     [1,224,224,3] float32, min -0.926, max 0.754\nTM input       [1,224,224,3] float32, min -0.937, max 0.843\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 136/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    141.3 ms\ncrop+read      5.7 ms\nMNV2 forward   268.5 ms\nTM forward     97.9 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Uncertain, TM Dal\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 17883.200000000186,
+   "truth": "Uncertain: hold the sign still. uncertain",
+   "mn": "Uncertain best guess Pay, not yet confident",
+   "tm": "Uncertain best guess Pay, not yet confident",
+   "mnMeta": "Top 3: Pay 63% · Dal 21% · Chay 5% stability 67% 268.9 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Pay 63% · Dal 33% · Bay 2% stability 67% 102.1 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Hold still…",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 157×189\nMNV2 input     [1,224,224,3] float32, min -0.933, max 0.740\nTM input       [1,224,224,3] float32, min -0.945, max 0.749\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 136/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    138.3 ms\ncrop+read      6.0 ms\nMNV2 forward   268.9 ms\nTM forward     102.1 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Uncertain, TM Uncertain\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 18669.100000000093,
+   "truth": "Pay پ: both models agree steady",
+   "mn": "Pay top prediction",
+   "tm": "Pay top prediction",
+   "mnMeta": "Top 3: Pay 95% · Alif 4% · Taay 0% stability 100% 276.4 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Pay 90% · Bay 6% · Alif 4% stability 100% 107.7 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 158×195\nMNV2 input     [1,224,224,3] float32, min -0.927, max 0.786\nTM input       [1,224,224,3] float32, min -0.945, max 0.765\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 138/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    151.8 ms\ncrop+read      5.4 ms\nMNV2 forward   276.4 ms\nTM forward     107.7 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Pay, TM Pay\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 19486.800000000047,
+   "truth": "Pay پ: both models agree steady",
+   "mn": "Pay top prediction",
+   "tm": "Pay top prediction",
+   "mnMeta": "Top 3: Pay 96% · Alif 3% · Taay 0% stability 100% 312.8 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Pay 87% · Bay 8% · Alif 4% stability 100% 101.1 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 155×196\nMNV2 input     [1,224,224,3] float32, min -0.921, max 0.764\nTM input       [1,224,224,3] float32, min -0.945, max 0.757\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 138/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    141.1 ms\ncrop+read      5.7 ms\nMNV2 forward   312.8 ms\nTM forward     101.1 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Pay, TM Pay\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 20261.300000000047,
+   "truth": "Pay پ: both models agree steady",
+   "mn": "Pay top prediction",
+   "tm": "Pay top prediction",
+   "mnMeta": "Top 3: Pay 98% · Alif 1% · Taay 0% stability 100% 283.7 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Pay 87% · Bay 9% · Alif 4% stability 100% 100.8 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 156×193\nMNV2 input     [1,224,224,3] float32, min -0.951, max 0.724\nTM input       [1,224,224,3] float32, min -0.937, max 0.733\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 138/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    147.3 ms\ncrop+read      6.3 ms\nMNV2 forward   283.7 ms\nTM forward     100.8 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Pay, TM Pay\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 21029.90000000014,
+   "truth": "Pay پ: both models agree steady",
+   "mn": "Pay top prediction",
+   "tm": "Pay top prediction",
+   "mnMeta": "Top 3: Pay 65% · Bay 33% · Alif 1% stability 67% 274.4 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Pay 60% · Bay 38% · Alif 2% stability 67% 114.0 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 107×282\nMNV2 input     [1,224,224,3] float32, min -0.986, max 0.785\nTM input       [1,224,224,3] float32, min -0.976, max 0.702\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 169/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    136.6 ms\ncrop+read      5.7 ms\nMNV2 forward   274.4 ms\nTM forward     114.0 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Pay, TM Pay\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 21806.90000000014,
+   "truth": "Uncertain: hold the sign still. uncertain",
+   "mn": "Uncertain best guess Bay, not yet confident",
+   "tm": "Uncertain best guess Bay, not yet confident",
+   "mnMeta": "Top 3: Bay 65% · Pay 33% · Chay 1% stability 67% 283.0 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Bay 68% · Pay 31% · Alif 1% stability 67% 98.3 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Hold still…",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 108×318\nMNV2 input     [1,224,224,3] float32, min -0.996, max 0.768\nTM input       [1,224,224,3] float32, min -0.984, max 0.718\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    138.0 ms\ncrop+read      6.2 ms\nMNV2 forward   283.0 ms\nTM forward     98.3 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Uncertain, TM Uncertain\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 22583.700000000186,
+   "truth": "Bay ب: both models agree steady",
+   "mn": "Bay top prediction",
+   "tm": "Bay top prediction",
+   "mnMeta": "Top 3: Bay 98% · Chay 1% · Ray 1% stability 100% 282.7 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Bay 100% · Alif 0% · Pay 0% stability 100% 104.3 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 114×324\nMNV2 input     [1,224,224,3] float32, min -0.985, max 0.756\nTM input       [1,224,224,3] float32, min -0.984, max 0.710\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 178/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    139.9 ms\ncrop+read      6.4 ms\nMNV2 forward   282.7 ms\nTM forward     104.3 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Bay, TM Bay\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 23371.700000000186,
+   "truth": "Bay ب: both models agree steady",
+   "mn": "Bay top prediction",
+   "tm": "Bay top prediction",
+   "mnMeta": "Top 3: Bay 97% · Chay 1% · Ray 1% stability 100% 291.5 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Bay 100% · Alif 0% · Pay 0% stability 100% 102.9 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 116×327\nMNV2 input     [1,224,224,3] float32, min -0.960, max 0.735\nTM input       [1,224,224,3] float32, min -1.000, max 0.710\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 178/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    138.9 ms\ncrop+read      6.3 ms\nMNV2 forward   291.5 ms\nTM forward     102.9 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Bay, TM Bay\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 24126,
+   "truth": "Bay ب: both models agree steady",
+   "mn": "Bay top prediction",
+   "tm": "Bay top prediction",
+   "mnMeta": "Top 3: Bay 98% · Chay 1% · Ray 0% stability 100% 273.4 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Bay 100% · Pay 0% · Chay 0% stability 100% 99.2 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 114×332\nMNV2 input     [1,224,224,3] float32, min -0.993, max 0.765\nTM input       [1,224,224,3] float32, min -1.000, max 0.725\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 179/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    136.9 ms\ncrop+read      6.3 ms\nMNV2 forward   273.4 ms\nTM forward     99.2 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Bay, TM Bay\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 24880.5,
+   "truth": "Bay ب: both models agree steady",
+   "mn": "Bay top prediction",
+   "tm": "Bay top prediction",
+   "mnMeta": "Top 3: Bay 65% · Dal 27% · Zay 3% stability 67% 275.0 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Bay 67% · Dal 33% · Zay 0% stability 67% 97.7 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.97, box 103×231\nMNV2 input     [1,224,224,3] float32, min -0.979, max 0.808\nTM input       [1,224,224,3] float32, min -0.969, max 0.796\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    142.8 ms\ncrop+read      5.2 ms\nMNV2 forward   275.0 ms\nTM forward     97.7 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Bay, TM Bay\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 25499.40000000014,
+   "truth": "Uncertain: hold the sign still. uncertain",
+   "mn": "Uncertain best guess Dal, not yet confident",
+   "tm": "Uncertain best guess Dal, not yet confident",
+   "mnMeta": "Top 3: Dal 41% · Bay 33% · Zay 15% stability 67% 271.5 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 66% · Bay 33% · Zay 0% stability 67% 101.3 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Hold still…",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 116×220\nMNV2 input     [1,224,224,3] float32, min -0.983, max 0.839\nTM input       [1,224,224,3] float32, min -0.984, max 0.827\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    139.7 ms\ncrop+read      5.1 ms\nMNV2 forward   271.5 ms\nTM forward     101.3 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Uncertain, TM Uncertain\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 26251.100000000093,
+   "truth": "Dal د: both models agree steady",
+   "mn": "Dal top prediction",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 62% · Zay 22% · Chay 7% stability 100% 272.3 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 100% · Zay 0% · Pay 0% stability 100% 99.1 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 112×213\nMNV2 input     [1,224,224,3] float32, min -0.980, max 0.854\nTM input       [1,224,224,3] float32, min -0.953, max 0.843\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    135.9 ms\ncrop+read      5.5 ms\nMNV2 forward   272.3 ms\nTM forward     99.1 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Dal, TM Dal\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 27027,
+   "truth": "Dal د: both models agree steady",
+   "mn": "Dal top prediction",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 57% · Zay 23% · Chay 9% stability 100% 273.7 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 100% · Zay 0% · Pay 0% stability 100% 116.3 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 115×210\nMNV2 input     [1,224,224,3] float32, min -0.954, max 0.847\nTM input       [1,224,224,3] float32, min -0.984, max 0.835\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    137.0 ms\ncrop+read      5.5 ms\nMNV2 forward   273.7 ms\nTM forward     116.3 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Dal, TM Dal\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 27654.90000000014,
+   "truth": "Dal د: both models agree steady",
+   "mn": "Dal top prediction",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 62% · Zay 14% · Chay 11% stability 100% 284.9 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 100% · Zay 0% · Pay 0% stability 100% 98.2 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 1.00, box 110×207\nMNV2 input     [1,224,224,3] float32, min -0.970, max 0.799\nTM input       [1,224,224,3] float32, min -0.961, max 0.796\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    142.8 ms\ncrop+read      5.5 ms\nMNV2 forward   284.9 ms\nTM forward     98.2 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Dal, TM Dal\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 28404,
+   "truth": "Dal د: both models agree steady",
+   "mn": "Dal top prediction",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 61% · Chay 14% · Zay 11% stability 100% 272.8 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 100% · Zay 0% · Pay 0% stability 100% 98.0 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 1.00, box 109×206\nMNV2 input     [1,224,224,3] float32, min -0.960, max 0.908\nTM input       [1,224,224,3] float32, min -0.945, max 0.827\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 177/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    135.0 ms\ncrop+read      5.1 ms\nMNV2 forward   272.8 ms\nTM forward     98.0 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Dal, TM Dal\nstable         MNV2 100% · TM 100% of recent frames agree"
+  },
+  {
+   "t": 29148.700000000186,
+   "truth": "Teachable Machine reads Dal د; MobileNetV2 is uncertain partial",
+   "mn": "Uncertain best guess Dal, not yet confident",
+   "tm": "Dal top prediction",
+   "mnMeta": "Top 3: Dal 39% · Pay 32% · Chay 11% stability 67% 277.4 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Dal 67% · Pay 32% · Alif 1% stability 67% 98.9 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Holding steady",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.97, box 152×198\nMNV2 input     [1,224,224,3] float32, min -0.936, max 0.802\nTM input       [1,224,224,3] float32, min -0.937, max 0.796\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 136/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    135.1 ms\ncrop+read      5.1 ms\nMNV2 forward   277.4 ms\nTM forward     98.9 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Uncertain, TM Dal\nstable         MNV2 67% · TM 67% of recent frames agree"
+  },
+  {
+   "t": 29883.40000000014,
+   "truth": "Uncertain: hold the sign still. uncertain",
+   "mn": "Uncertain best guess Pay, not yet confident",
+   "tm": "Uncertain best guess Pay, not yet confident",
+   "mnMeta": "Top 3: Pay 64% · Dal 20% · Chay 6% stability 67% 269.2 ms forward pass · smoothed over the last 3 frames",
+   "tmMeta": "Top 3: Pay 65% · Dal 33% · Alif 1% stability 67% 95.9 ms forward pass · smoothed over the last 3 frames",
+   "guide": "Hold still…",
+   "tensors": 525,
+   "info": "backend        webgl\nframing        hand\nhand           Right 0.99, box 155×189\nMNV2 input     [1,224,224,3] float32, min -0.928, max 0.736\nTM input       [1,224,224,3] float32, min -0.937, max 0.773\nchannel order  RGB (canvas RGBA, alpha dropped)\nbrightness     region 137/255 → ×1.00 (auto exposure off) · dataset 165\nhand finder    135.5 ms\ncrop+read      5.9 ms\nMNV2 forward   269.2 ms\nTM forward     95.9 ms (incl. JS bicubic resize before)\nthreshold      50%\norientation    not mirrored · hand looks 100% like the training photos (Right)\nmodels agree   yes (raw top-1) · shown: MNV2 Uncertain, TM Uncertain\nstable         MNV2 67% · TM 67% of recent frames agree"
+  }
+ ],
+ "after": {
+  "videoSrc": false,
+  "tensors": 525
+ }
+}

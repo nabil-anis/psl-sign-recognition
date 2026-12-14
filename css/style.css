@@ -193,6 +193,7 @@ section.block + section.block { border-top: 1px solid var(--rule); }
 }
 .stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stage video { transform: scaleX(-1); }
+.stage video.raw { transform: none; }
 .stage .drop { padding: 28px; color: var(--muted); font-size: 14px; transition: opacity .3s; }
 .stage .drop svg { width: 40px; height: 40px; margin: 0 auto 14px; color: var(--faint); }
 .stage .drop b { display: block; color: var(--ink); font-weight: 500; font-size: 15px; margin-bottom: 4px; }
@@ -511,3 +512,7 @@ footer.site .sig svg { width: 18px; height: 18px; color: var(--clay); }
   .results .model .bar { grid-template-columns: 18px 40px 1fr 46px; gap: 8px; font-size: 12px; }
   .results .model footer { flex-direction: column; gap: 2px; }
 }
+
+.model header .srcbadge { font: 500 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--clay); background: var(--clay-soft); padding: 3px 8px; border-radius: 999px; align-self: flex-start; }
+.model.tmc header .srcbadge { color: var(--olive); background: var(--olive-soft); }
+.camctl label[hidden] { display: none; }

@@ -1,0 +1,185 @@
+{
+ "video": "fake.y4m",
+ "simulatedCamera": true,
+ "results": [
+  {
+   "id": 1,
+   "name": "both models load",
+   "pass": true,
+   "detail": "loaded models/tm and models/mobilenetv2"
+  },
+  {
+   "id": 2,
+   "name": "input/output shapes",
+   "pass": true,
+   "detail": {
+    "tm": {
+     "input": [
+      null,
+      224,
+      224,
+      3
+     ],
+     "output": [
+      1,
+      10
+     ],
+     "sum": 1
+    },
+    "mn": {
+     "input": [
+      null,
+      224,
+      224,
+      3
+     ],
+     "output": [
+      1,
+      10
+     ],
+     "sum": 1
+    }
+   }
+  },
+  {
+   "id": 3,
+   "name": "class mapping (alphabetical folder order, as in training)",
+   "pass": true,
+   "detail": "Alif,Bay,Chay,Daal,Dal,Pay,Ray,Seen,Taay,Zay"
+  },
+  {
+   "id": 4,
+   "name": "Keras (Python) vs browser top-1 per image, 124 test images",
+   "pass": true,
+   "detail": "MNV2 124/124, TM 122/124 (disagreements listed in REPORT §12)"
+  },
+  {
+   "id": 7,
+   "name": "switching mode clears stale results",
+   "pass": true,
+   "detail": {
+    "testSetCard": {
+     "badge": "Test-set image · labelled",
+     "name": "Alif\ntop prediction"
+    },
+    "immediatelyAfterSwitch": {
+     "badge": "—",
+     "idle": true,
+     "name": "—\nwaiting for the camera"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "name": "camera starts once (one getUserMedia per start) [simulated camera]",
+   "pass": true,
+   "detail": "getUserMedia calls: 1"
+  },
+  {
+   "id": 8,
+   "name": "orientation constant for the session, preview = model input [simulated camera]",
+   "pass": true,
+   "detail": {
+    "orientations": [
+     "mirrored (as on screen)"
+    ],
+    "frames": 40
+   }
+  },
+  {
+   "id": 9,
+   "name": "brightness not modified by default [simulated camera]",
+   "pass": true,
+   "detail": "gain values seen: 1"
+  },
+  {
+   "id": 10,
+   "name": "independent preprocessing per model",
+   "pass": true,
+   "detail": "MobileNetV2 input: stretch, bilinear, /127.5−1 | TM input: centre square, bicubic, /127.5−1"
+  },
+  {
+   "id": 11,
+   "name": "no unnecessary fluctuation [simulated camera: sign changes every few s]",
+   "pass": true,
+   "detail": {
+    "jitter": {
+     "mn": 0,
+     "tm": 0
+    },
+    "mnSeq": "Uncertain>Uncertain>Uncertain>Dal>Dal>Uncertain>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay",
+    "tmSeq": "Uncertain>Uncertain>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay>Pay>Uncertain>Bay>Bay>Bay>Bay>Uncertain>Dal>Dal>Dal>Dal>Dal>Uncertain>Pay>Pay>Pay"
+   }
+  },
+  {
+   "id": 6,
+   "name": "camera stops (no live tracks, no stream) [simulated camera]",
+   "pass": true,
+   "detail": {
+    "src": false,
+    "live": 0,
+    "badge": "—"
+   }
+  },
+  {
+   "id": 14,
+   "name": "no leaks over 6 start/stop cycles [simulated camera]",
+   "pass": true,
+   "detail": {
+    "tensorsAfterEachCycle": [
+     792,
+     792,
+     792,
+     792,
+     792,
+     792
+    ],
+    "gum": 7,
+    "live": 0
+   }
+  },
+  {
+   "id": 12,
+   "name": "cards side by side at 1360 px, stacked at 390 px",
+   "pass": true,
+   "detail": {
+    "desktop": [
+     {
+      "x": 548,
+      "y": 544,
+      "w": 346
+     },
+     {
+      "x": 914,
+      "y": 544,
+      "w": 346
+     }
+    ],
+    "mobile": [
+     {
+      "x": 16,
+      "y": 444,
+      "w": 358
+     },
+     {
+      "x": 16,
+      "y": 1094,
+      "w": 358
+     }
+    ]
+   }
+  },
+  {
+   "id": 13,
+   "name": "no console errors",
+   "pass": true,
+   "detail": "none"
+  },
+  {
+   "id": 15,
+   "name": "real webcam with a real signer",
+   "pass": null,
+   "detail": "NEEDS HUMAN VERIFICATION: no camera is available in the test container"
+  }
+ ]
+}

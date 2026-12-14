@@ -39,6 +39,8 @@ Import the repository in Vercel and choose the **Other** framework preset. Leave
 | `tools/keras_reference.py` | Same images through Python TensorFlow/Keras (Test A/C); accepts the original checkpoints |
 | `tools/analyze.py` | Turns `validation/*.json` into `validation/summary.md` |
 | `tools/smoke_camera.mjs` | Live-camera smoke test with Chromium's fake camera |
+| `tools/test_site.mjs` | Automated site checks 1–14 (models, mapping, camera start/stop, stale results, orientation, layout, leaks) with a simulated camera |
+| `tools/keras_vs_browser.py` | Per-image Keras vs browser table, `validation/keras_vs_browser.csv` |
 
 ## Re-converting
 
@@ -50,7 +52,7 @@ Open http://localhost:8765/tools/convert.html and click **Convert + verify**. It
 
 ## Live camera
 
-The camera tab grabs one frame at a time and gives the same pixels to both models. By default it finds the hand with MediaPipe and classifies a region framed like the dataset photos (hand filling most of a portrait frame). "Fixed: whole camera view" restores the old behaviour. Each model's readout is averaged over about one second and says **Uncertain** until the averaged confidence passes the threshold and the top letter has held steady. Tick "Show diagnostic panel" to see the exact model inputs, their value ranges, raw and smoothed probabilities, timings, and to save a labelled frame to your computer.
+The camera tab grabs one frame at a time and gives the same pixels to both models. By default it finds the hand with MediaPipe and classifies a region framed like the dataset photos (hand filling most of a portrait frame). "Fixed: whole camera view" restores the old behaviour. Orientation is a manual setting (mirrored, as on screen, by default) and the preview always shows exactly what the models receive. No brightness or contrast change is applied unless you tick the option. Each model's readout is averaged over about one second and says **Uncertain** until the averaged confidence passes the threshold and the top letter has held steady. Tick "Show diagnostic panel" to see the exact model inputs, their value ranges, raw and smoothed probabilities, timings, and to save a labelled frame to your computer.
 
 ## Live scores
 
@@ -62,6 +64,8 @@ Predictions, confidences and timings are always computed live. In **Results**, "
 node tools/validate_browser.mjs            # website pipeline on the 124 bundled samples
 python tools/keras_reference.py            # same through Python TensorFlow (pip install tensorflow tf_keras pillow)
 python tools/analyze.py                    # writes validation/summary.md
+python tools/keras_vs_browser.py           # per-image Keras vs browser table
+node tools/test_site.mjs video.y4m         # site checks with a simulated camera
 ```
 
 Pass the original checkpoints for a true original-Keras run: `python tools/keras_reference.py --keras-tm ../Teachable_Machine_Model/Extracted/keras_model.h5 --keras-mn ../Results/Group_Based/MobileNetV2/best_mobilenetv2_group.keras`. Score webcam frames saved from the diagnostic panel with `--images <folder>` on either script. The bundled `samples/` are 360 px copies, so their scores differ slightly from the full-resolution test set; see `validation/REPORT.md`.
