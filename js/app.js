@@ -279,7 +279,7 @@
     drawScore();
     samplesBox.style.display = m === 'samples' ? '' : 'none';
     if (m !== 'camera') stopCamera();
-    if (m === 'upload') { stageImg.hidden = true; dropHint.hidden = false; truth.innerHTML = '<span>Drop, paste or choose a photo of a hand sign.</span>'; }
+    if (m === 'upload') { resetCards('choose an image'); stageImg.hidden = true; dropHint.hidden = false; truth.innerHTML = '<span>Drop, paste or choose a photo of a hand sign.</span>'; }
     if (m === 'samples') { if (current) showImage(sampleSrc(current.file), current); else $('button', thumbs)?.click(); }
     if (m === 'camera') startCamera();
   }
@@ -606,8 +606,43 @@
       mn: f.r.mn.p, tm: f.r.tm.p, mnSmoothed: f.sm.mean, tmSmoothed: f.st.mean }, null, 1)], { type: 'application/json' }), `psl-${ts}-outputs-${lab}.json`);
   });
 
+  // One camera request at a time: a second getUserMedia while the first is pending (e.g. a
+  // tab switch during the permission prompt) makes some systems refuse both. If the first
+  // try fails for a reason other than permission, retry once with the plainest request.
+  let camRequest = null, pausedByHide = false;
+  function openCamera() {
+    if (camRequest) return camRequest;
+    camRequest = (async () => {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' }, audio: false });
+      } catch (e) {
+        if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+        console.warn('camera: first attempt failed, retrying with { video: true }', e);
+        await new Promise((r) => setTimeout(r, 500));
+        return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+    })();
+    camRequest.finally(() => { camRequest = null; }).catch(() => {});
+    return camRequest;
+  }
+  function resetCards(text) {   // clear results from another tab so they can't be mistaken for camera output
+    for (const k of ['mn', 'tm']) {
+      const card = cards[k];
+      card.classList.add('idle'); card.classList.remove('uncertain');
+      const g = $('.top .g span', card);
+      g.textContent = '·'; g.dataset.next = '';
+      $('.top .name', card).innerHTML = `—<small>${text}</small>`;
+      $('.top .conf', card).innerHTML = '—<small>confidence</small>';
+      $$('.bar', card).forEach((b) => { $('i', b).style.width = '0%'; $('.v', b).textContent = '—'; b.classList.remove('lead', 'truth-row'); });
+      $('.lat', card).textContent = '—';
+      $('.livemeta', card).hidden = true;
+    }
+  }
+
   async function startCamera() {
     const gen = ++camGen;
+    pausedByHide = false;
+    resetCards('waiting for the camera');
     stageImg.hidden = true; dropHint.hidden = true; camCtl.hidden = false;
     diagBox.hidden = !opt.diag.checked;
     truth.innerHTML = '<span>Starting the camera…</span><span class="verdict">live</span>';
@@ -616,10 +651,16 @@
     }
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: 'user' }, audio: false });
+      stream = await openCamera();
     } catch (e) {
-      const why = e && e.name === 'NotAllowedError' ? 'Camera permission was denied.' : e && e.name === 'NotFoundError' ? 'No camera was found.' : e && e.name === 'NotReadableError' ? 'The camera is in use by another app.' : 'The camera could not start.';
-      truth.innerHTML = `<span>${why} Try Upload instead.</span>`;
+      if (gen !== camGen || mode !== 'camera') return;
+      const n = e && e.name;
+      const why = n === 'NotAllowedError' || n === 'SecurityError' ? 'Camera permission was denied. Allow the camera for this site in the address bar, then press Try again.'
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No camera was found.'
+        : n === 'NotReadableError' || n === 'AbortError' ? 'The camera is busy. Close other apps or tabs that use it, then press Try again.'
+        : 'The camera could not start.';
+      truth.innerHTML = `<span>${why} <small class="err">(${n || 'Error'}: ${(e && e.message) || 'no details'})</small></span><button class="verdict retry" id="camRetry">Try again</button>`;
+      $('#camRetry').addEventListener('click', () => startCamera());
       return;
     }
     if (gen !== camGen || mode !== 'camera') { stream.getTracks().forEach((t) => t.stop()); return; }
@@ -659,7 +700,8 @@
   // release the camera when the tab is hidden; resume when it comes back
   document.addEventListener('visibilitychange', () => {
     if (mode !== 'camera') return;
-    if (document.hidden) stopCamera(); else startCamera();
+    if (document.hidden) { if (camStream) { stopCamera(); pausedByHide = true; } }   // never interrupt a start in progress
+    else if (pausedByHide) startCamera();
   });
   addEventListener('pagehide', () => stopCamera());
 

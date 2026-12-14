@@ -493,3 +493,5 @@ footer.site .sig svg { width: 18px; height: 18px; color: var(--clay); }
 .scorecard th, .scorecard td { text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--rule); }
 .scorecard th:first-child, .scorecard td:first-child { text-align: left; }
 .scorecard .note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.truth .err { color: var(--muted); font: 400 11px var(--mono); }
+.truth button.retry { cursor: pointer; border: 0; font: 500 12px var(--mono); background: var(--ink); color: #fff; }
