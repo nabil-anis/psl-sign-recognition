@@ -41,6 +41,23 @@
   </div>
 </nav>
 
+<div class="egg" id="egg" role="dialog" aria-modal="true" aria-labelledby="eggTitle" hidden>
+  <div class="egg-card" tabindex="-1">
+    <button type="button" class="egg-x" id="eggClose" aria-label="Close">✕</button>
+    <p class="egg-k">You found the back story</p>
+    <h2 id="eggTitle">Ten letters, <em>thirteen strangers.</em></h2>
+    <p>This site began as a semester project for <b>Machine Learning</b>, in the <b>6th semester</b> of the BS Computer Science programme at <b>Salim Habib University</b>, Karachi.</p>
+    <p>The question was simple: could a no-code tool like Teachable Machine keep up with a MobileNetV2 we fine-tuned ourselves? We photographed ten letters of Pakistani Sign Language, kept every test signer out of training, and let both models face people they had never seen.</p>
+    <p>On 124 held-out images they tied, 106 each. So we built this page, so anyone can hold up a hand and check for themselves.</p>
+    <dl>
+      <div><dt>Made by</dt><dd>Maheen Faisal &amp; Nabeel Anis</dd></div>
+      <div><dt>Supervisor</dt><dd>Dr. Sheikh Muhammad Munaf</dd></div>
+      <div><dt>Department</dt><dd>Computer Science, Faculty of IT</dd></div>
+    </dl>
+    <p class="egg-sig">شکریہ · thank you for looking closely</p>
+  </div>
+</div>
+
 <!-- ============================== HERO ============================== -->
 <header class="hero" id="top">
   <div class="wrap">
@@ -98,7 +115,7 @@
           <button data-src="upload">Upload</button>
           <button data-src="camera">Camera</button>
         </div>
-        <button class="setbtn" id="setBtn" type="button" aria-expanded="false" aria-controls="drawer" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6" r="2.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="14" r="2.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/></svg>Settings</button>
+        <button class="setbtn" id="setBtn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Settings" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="6" r="2.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="14" r="2.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/></svg><span class="setlbl">Settings</span></button>
         </div>
         <div class="stage" id="stage">
           <div class="drop" id="dropHint">
@@ -286,7 +303,7 @@
       <div class="cm-side rv" style="--d:2">
         <h3 id="cmTitle">Most frequent mix-ups</h3>
         <ul class="confusions" id="cmList"></ul>
-        <div class="readout" id="cmRead"><div class="big">Hover a cell</div><p>Each cell counts test images of one letter (row) given another label (column).</p></div>
+        <div class="readout" id="cmRead"><div class="big">Tap or hover a cell</div><p>Each cell counts test images of one letter (row) given another label (column).</p></div>
       </div>
     </div>
   </div>

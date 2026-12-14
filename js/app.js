@@ -274,7 +274,20 @@
   ready.then(() => { drawThumbs(false); demoIO.observe($('#demo')); });
 
   // settings drawer (slides in from the right, so the picture and both cards fit one screen)
-  const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
+  // Easter egg: tapping the logo tells the project's story.
+{
+  const egg = $('#egg'), card = egg.querySelector('.egg-card');
+  let back = null;
+  const show = (on) => {
+    if (on) { back = document.activeElement; egg.hidden = false; requestAnimationFrame(() => egg.classList.add('show')); card.focus(); }
+    else { egg.classList.remove('show'); setTimeout(() => { egg.hidden = true; }, 350); if (back) back.focus(); }
+  };
+  $('.brand').addEventListener('click', (e) => { e.preventDefault(); show(true); });
+  $('#eggClose').addEventListener('click', () => show(false));
+  egg.addEventListener('click', (e) => { if (e.target === egg) show(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !egg.hidden) show(false); });
+}
+const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
   document.body.append(drawer, scrim);           // fixed overlay: keep it out of transformed ancestors
   function openDrawer(on) {
     drawer.classList.toggle('open', on); scrim.classList.toggle('open', on);

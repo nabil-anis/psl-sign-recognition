@@ -1,6 +1,6 @@
 // Offline support: on first visit, cache every file the site needs (precache.json),
 // then serve from cache and refresh in the background. Bump VERSION after changing files.
-const VERSION = 'psl-v9';
+const VERSION = 'psl-v10';
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

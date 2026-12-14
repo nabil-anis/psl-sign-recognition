@@ -141,12 +141,12 @@ for (let i = 0; i < 6; i++) {
 const after = await page.evaluate(() => ({ gum: window.__gum, live: window.__tracks.filter((t) => t.readyState === 'live').length }));
 check(14, 'no leaks over 6 start/stop cycles [simulated camera]', new Set(tensorTrace).size === 1 && after.live === 0 && after.gum === 7, { tensorsAfterEachCycle: tensorTrace, ...after });
 
-// 12. layout: side by side on desktop, stacked on mobile
+// 12. layout: side by side on desktop and on a phone (compact tiles at 390 px), both fully inside the viewport
 const boxes = async (p) => p.evaluate(() => ['#cardMN', '#cardTM'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) }; }));
 const desk = await boxes(page);
 const mob = await openPage(390, 844);
 const phone = await boxes(mob.page);
-check(12, 'cards side by side at 1360 px, stacked at 390 px', desk[0].y === desk[1].y && desk[1].x > desk[0].x + desk[0].w - 1 && phone[1].y > phone[0].y && phone[0].x === phone[1].x,
+check(12, 'cards side by side at 1360 px and at 390 px (compact tiles), no horizontal overflow', desk[0].y === desk[1].y && desk[1].x > desk[0].x + desk[0].w - 1 && phone[0].y === phone[1].y && phone[1].x >= phone[0].x + phone[0].w && phone[1].x + phone[1].w <= 390,
   { desktop: desk, mobile: phone });
 await mob.ctx.close();
 
