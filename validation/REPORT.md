@@ -2,7 +2,7 @@
 
 > Update: see section 10 for the follow-up after the first deploy (old cached code, dark/noisy webcam images), and section 12 for the final corrective pass (manual orientation, no image enhancement by default, per-image Keras vs browser table, automated site tests). Where §3 and §12 differ, §12 is current.
 
-Date: 2026-12-14 · Branch `claude/beautiful-thompson-qvk491` · No model weights, test images, splits or published results were changed.
+Date: 2026-12-14 · No model weights, test images, splits or published results were changed.
 
 ## 0. What could and could not be checked
 
