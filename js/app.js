@@ -160,8 +160,9 @@
 
   function setCardSource(text) { for (const k of ['mn', 'tm']) $('.srcbadge', cards[k]).textContent = text; }
   // `over` replaces the headline (used by the live camera's "Uncertain" state).
-  function render(k, probs, truthIdx, ms, over) {
+  function render(k, probs, truthIdx, ms, over, live) {
     const card = cards[k];
+    const dp = live ? 0 : 1;   // live camera: whole percents, so the digits do not flicker
     card.classList.remove('idle');
     if (!over) card.classList.remove('uncertain');
     const top = argmax(probs);
@@ -173,10 +174,10 @@
       setTimeout(() => { g.textContent = g.dataset.next; g.classList.remove('swap'); }, 180);
     }
     $('.top .name', card).innerHTML = over ? over.name : `${C[top].name}<small>top prediction</small>`;
-    $('.top .conf', card).innerHTML = over ? over.conf : `${(probs[top] * 100).toFixed(1)}%<small>confidence</small>`;
+    $('.top .conf', card).innerHTML = over ? over.conf : `${(probs[top] * 100).toFixed(dp)}%<small>confidence</small>`;
     $$('.bar', card).forEach((b, i) => {
       $('i', b).style.width = (probs[i] * 100).toFixed(2) + '%';
-      $('.v', b).textContent = (probs[i] * 100).toFixed(1) + '%';
+      $('.v', b).textContent = (probs[i] * 100).toFixed(dp) + '%';
       b.classList.toggle('lead', i === top);
       b.classList.toggle('truth-row', i === truthIdx);
     });
@@ -402,7 +403,7 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
   opt.cam.addEventListener('change', () => { if (mode === 'camera') { stopCamera(); startCamera(); } });
   const grab = document.createElement('canvas'), gctx = grab.getContext('2d', { willReadFrequently: true });
   const diagBox = $('#diag');
-  let camGen = 0, handState = 'unknown', lastFrame = null;
+  let camGen = 0, handState = 'unknown', lastFrame = null, lastDet = null;
   // recent handedness as it appears in the classified (possibly mirrored) image; informational
   const orient = { votes: [] };
   const resetOrient = () => { orient.votes = []; };
@@ -429,15 +430,21 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
   function stabiliser() {
     // WINDOW: smoothing span. Slow devices still average at least MIN_FRAMES frames
     // (up to MAX_SPAN ms old) so they can reach a decision.
-    const WINDOW = 1000, MAX_SPAN = 3000, HOLD = 600, MIN_FRAMES = 3, MIN_STABILITY = 0.6, RELEASE = 0.1;
-    let buf = [], cand = -1, since = 0, shown = -1;
+    // The shown scores are an exponential moving average of the model's own outputs
+    // (time constant TAU): every frame counts, older ones fade out smoothly, so the bars do
+    // not jump when a frame drops out of a fixed window. Nothing is added or rescaled: the
+    // average of probabilities is still a probability distribution from the model.
+    const WINDOW = 800, MAX_SPAN = 2500, HOLD = 400, MIN_FRAMES = 3, MIN_STABILITY = 0.6, RELEASE = 0.1, TAU = 350;
+    let buf = [], cand = -1, since = 0, shown = -1, ema = null, lastT = 0;
     return {
-      reset() { buf = []; cand = -1; since = 0; shown = -1; },
+      reset() { buf = []; cand = -1; since = 0; shown = -1; ema = null; },
       push(p, now, thr) {
         buf.push({ t: now, p, k: argmax(p) });
         buf = buf.filter((b, i) => now - b.t <= WINDOW || (i >= buf.length - MIN_FRAMES && now - b.t <= MAX_SPAN));
-        const mean = new Array(C.length).fill(0);
-        for (const b of buf) b.p.forEach((v, i) => (mean[i] += v / buf.length));
+        if (!ema) ema = p.slice();
+        else { const a = 1 - Math.exp(-(now - lastT) / TAU); ema = ema.map((v, i) => v + a * (p[i] - v)); }
+        lastT = now;
+        const mean = ema.slice();
         const k = argmax(mean), conf = mean[k];
         const stability = buf.filter((b) => b.k === k).length / buf.length;   // share of raw frames agreeing
         if (k !== cand) { cand = k; since = now; }
@@ -458,13 +465,13 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
     render(k, st.mean, -1, ms, uncertain ? {
       glyph: '?', name: `Uncertain<small>best guess ${C[st.k].name}, not yet confident</small>`,
       conf: `${(st.conf * 100).toFixed(0)}%<small>below threshold or unsteady</small>`,
-    } : null);
+    } : null, true);
     card.classList.toggle('uncertain', uncertain);
     const meta = $('.livemeta', card); meta.hidden = false;
     meta.innerHTML =
       `<span>Top 3: ${st.top3.map(([v, i]) => `${C[i].name} ${(v * 100).toFixed(0)}%`).join(' · ')}</span>` +
       `<span class="stab">stability ${(st.stability * 100).toFixed(0)}%<i style="--s:${st.stability.toFixed(2)}"></i></span>` +
-      `<span>${ms.toFixed(1)} ms forward pass · smoothed over the last ${st.n} frame${st.n > 1 ? 's' : ''}</span>`;
+      `<span>${ms.toFixed(1)} ms forward pass · averaged over ~0.35 s (${st.n} frame${st.n > 1 ? 's' : ''} in the last ${(0.8).toFixed(1)} s)</span>`;
   }
 
   // Map a box in grab-space (possibly mirrored) to the on-screen stage (video is shown mirrored, cover-fit).
@@ -489,14 +496,14 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
     const prepMN = opt.mnres.value === 'aa' ? PSLPre.forMobileNetV2Antialiased : PSLPre.forMobileNetV2;
     const out = {};
     for (const [k, prep] of [['mn', prepMN], ['tm', prepTM]]) {
-      const x = prep(px); x.dataSync();
+      const x = prep(px); await x.data();
       let diag = null;
       if (wantDiag) {
         const [mn, mx] = tf.tidy(() => [x.min().dataSync()[0], x.max().dataSync()[0]]);
         diag = { img: PSLPre.inputToImageData(x), shape: x.shape, dtype: x.dtype, min: mn, max: mx };
       }
       const t0 = performance.now();
-      const y = m[k].predict(x); const p = Array.from(y.dataSync());
+      const y = m[k].predict(x); const p = Array.from(await y.data());   // async read-back: does not freeze the page
       const ms = performance.now() - t0; tf.dispose([x, y]);
       lat[k].push(ms); if (lat[k].length > 40) lat[k].shift();
       out[k] = { p, ms, diag };
@@ -551,6 +558,8 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
 
     let crop, feedback = 'ok', hint = '';
     if (useHand && handState === 'ok') {
+      if (det) lastDet = { det, t: t0, mirrored };
+      else if (lastDet && t0 - lastDet.t < 400 && lastDet.mirrored === mirrored) det = lastDet.det;   // brief detector miss: reuse the last box
       if (!det) {
         stab.mn.reset(); stab.tm.reset(); drawOverlay(null, vw, vh, mirrored);
         setGuide('search', 0, 'No hand found');
@@ -634,6 +643,7 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
     }
     $('#dRawCap').textContent = `frame ${d.vw}×${d.vh} · ${d.mirrored ? 'mirrored (as on screen)' : 'not mirrored'}`;
     if (!d.r) { $('#dInfo').textContent = `no hand detected (detector ${d.dms.toFixed(1)} ms)`; return; }
+    if (!d.r.mn.diag || !d.r.tm.diag) return;   // frame started before diagnostics were switched on
     fit($('#dCrop'), lastFrame.px);
     $('#dCropCap').textContent = `region ${d.crop.w}×${d.crop.h} at (${d.crop.x},${d.crop.y})`;
     fit($('#dMN'), d.r.mn.diag.img); fit($('#dTM'), d.r.tm.diag.img);
@@ -747,7 +757,7 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
       setGuide('search', 0, 'Loading the hand finder…');
       try { await PSLHand.load('VIDEO'); } catch (e) { console.error(e); handState = 'failed'; setStatus('Hand finder unavailable; using the whole camera view.', false); }
     }
-    stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 }; resetOrient(); lastVideoTime = -1;
+    lastDet = null; stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 }; resetOrient(); lastVideoTime = -1;
     setCardSource('Live camera');
     listCameras();
     setTMNote();

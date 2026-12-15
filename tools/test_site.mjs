@@ -135,7 +135,7 @@ check(6, 'camera stops (no live tracks, no stream) [simulated camera]', !stopped
 const tensorTrace = [];
 for (let i = 0; i < 6; i++) {
   await page.click('#srcTabs [data-src=camera]'); await page.waitForTimeout(2500);
-  await page.click('#srcTabs [data-src=upload]'); await page.waitForTimeout(400);
+  await page.click('#srcTabs [data-src=upload]'); await page.waitForTimeout(1500);   // let an in-flight frame (async read-back) finish and free its tensors
   tensorTrace.push(await page.evaluate(() => tf.memory().numTensors));
 }
 const after = await page.evaluate(() => ({ gum: window.__gum, live: window.__tracks.filter((t) => t.readyState === 'live').length }));

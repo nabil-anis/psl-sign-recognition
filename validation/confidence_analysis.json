@@ -1,0 +1,362 @@
+{
+ "source": "models/test_predictions.json",
+ "n_images": 124,
+ "models": {
+  "tm": {
+   "accuracy": 0.8548,
+   "correct": 106,
+   "mean_confidence": 0.896,
+   "mean_conf_when_correct": 0.936,
+   "mean_conf_when_wrong": 0.6601,
+   "correct_but_below_50pct": 1,
+   "wrong_with_conf_80pct_plus": 5,
+   "ece_10bin": 0.0584,
+   "nll": 0.5708,
+   "brier": 0.2143,
+   "reliability": [
+    {
+     "bin": "0%-50%",
+     "n": 5,
+     "mean_conf": 0.4317,
+     "accuracy": 0.2
+    },
+    {
+     "bin": "50%-70%",
+     "n": 14,
+     "mean_conf": 0.597,
+     "accuracy": 0.5
+    },
+    {
+     "bin": "70%-90%",
+     "n": 15,
+     "mean_conf": 0.8033,
+     "accuracy": 0.8
+    },
+    {
+     "bin": "90%-100%",
+     "n": 90,
+     "mean_conf": 0.9837,
+     "accuracy": 0.9556
+    }
+   ],
+   "classes": {
+    "Alif": {
+     "n": 13,
+     "correct": 9,
+     "recall": 0.6923,
+     "precision": 0.6923,
+     "mean_prob_on_true_letter": 0.6678,
+     "mean_conf_when_correct": 0.9258,
+     "mean_conf_when_wrong": 0.7209,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 2,
+     "wrong_as": {
+      "Seen": 1,
+      "Pay": 1,
+      "Taay": 2
+     }
+    },
+    "Bay": {
+     "n": 13,
+     "correct": 9,
+     "recall": 0.6923,
+     "precision": 1.0,
+     "mean_prob_on_true_letter": 0.6562,
+     "mean_conf_when_correct": 0.9003,
+     "mean_conf_when_wrong": 0.7233,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 1,
+     "wrong_as": {
+      "Alif": 2,
+      "Seen": 2
+     }
+    },
+    "Chay": {
+     "n": 12,
+     "correct": 12,
+     "recall": 1.0,
+     "precision": 0.9231,
+     "mean_prob_on_true_letter": 0.9487,
+     "mean_conf_when_correct": 0.9487,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Daal": {
+     "n": 12,
+     "correct": 12,
+     "recall": 1.0,
+     "precision": 0.8571,
+     "mean_prob_on_true_letter": 0.9905,
+     "mean_conf_when_correct": 0.9905,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Dal": {
+     "n": 11,
+     "correct": 11,
+     "recall": 1.0,
+     "precision": 1.0,
+     "mean_prob_on_true_letter": 0.9816,
+     "mean_conf_when_correct": 0.9816,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Pay": {
+     "n": 12,
+     "correct": 12,
+     "recall": 1.0,
+     "precision": 0.9231,
+     "mean_prob_on_true_letter": 0.9754,
+     "mean_conf_when_correct": 0.9754,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Ray": {
+     "n": 13,
+     "correct": 10,
+     "recall": 0.7692,
+     "precision": 0.9091,
+     "mean_prob_on_true_letter": 0.6573,
+     "mean_conf_when_correct": 0.8499,
+     "mean_conf_when_wrong": 0.5436,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Zay": 1,
+      "Daal": 1,
+      "Seen": 1
+     }
+    },
+    "Seen": {
+     "n": 13,
+     "correct": 11,
+     "recall": 0.8462,
+     "precision": 0.6875,
+     "mean_prob_on_true_letter": 0.774,
+     "mean_conf_when_correct": 0.8734,
+     "mean_conf_when_wrong": 0.6941,
+     "correct_but_below_50pct": 1,
+     "wrong_with_conf_80pct_plus": 1,
+     "wrong_as": {
+      "Alif": 1,
+      "Taay": 1
+     }
+    },
+    "Taay": {
+     "n": 12,
+     "correct": 10,
+     "recall": 0.8333,
+     "precision": 0.7692,
+     "mean_prob_on_true_letter": 0.8346,
+     "mean_conf_when_correct": 0.947,
+     "mean_conf_when_wrong": 0.6385,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Seen": 1,
+      "Alif": 1
+     }
+    },
+    "Zay": {
+     "n": 13,
+     "correct": 10,
+     "recall": 0.7692,
+     "precision": 0.9091,
+     "mean_prob_on_true_letter": 0.7658,
+     "mean_conf_when_correct": 0.9435,
+     "mean_conf_when_wrong": 0.6028,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 1,
+     "wrong_as": {
+      "Daal": 1,
+      "Ray": 1,
+      "Chay": 1
+     }
+    }
+   }
+  },
+  "mn": {
+   "accuracy": 0.8548,
+   "correct": 106,
+   "mean_confidence": 0.7826,
+   "mean_conf_when_correct": 0.8352,
+   "mean_conf_when_wrong": 0.4727,
+   "correct_but_below_50pct": 6,
+   "wrong_with_conf_80pct_plus": 0,
+   "ece_10bin": 0.1156,
+   "nll": 0.4135,
+   "brier": 0.183,
+   "reliability": [
+    {
+     "bin": "0%-50%",
+     "n": 18,
+     "mean_conf": 0.4096,
+     "accuracy": 0.3333
+    },
+    {
+     "bin": "50%-70%",
+     "n": 20,
+     "mean_conf": 0.6192,
+     "accuracy": 0.75
+    },
+    {
+     "bin": "70%-90%",
+     "n": 40,
+     "mean_conf": 0.822,
+     "accuracy": 0.975
+    },
+    {
+     "bin": "90%-100%",
+     "n": 46,
+     "mean_conf": 0.9653,
+     "accuracy": 1.0
+    }
+   ],
+   "classes": {
+    "Alif": {
+     "n": 13,
+     "correct": 7,
+     "recall": 0.5385,
+     "precision": 1.0,
+     "mean_prob_on_true_letter": 0.4854,
+     "mean_conf_when_correct": 0.7081,
+     "mean_conf_when_wrong": 0.4757,
+     "correct_but_below_50pct": 1,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Taay": 5,
+      "Pay": 1
+     }
+    },
+    "Bay": {
+     "n": 13,
+     "correct": 13,
+     "recall": 1.0,
+     "precision": 1.0,
+     "mean_prob_on_true_letter": 0.9097,
+     "mean_conf_when_correct": 0.9097,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Chay": {
+     "n": 12,
+     "correct": 11,
+     "recall": 0.9167,
+     "precision": 0.8462,
+     "mean_prob_on_true_letter": 0.8001,
+     "mean_conf_when_correct": 0.8425,
+     "mean_conf_when_wrong": 0.5246,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Zay": 1
+     }
+    },
+    "Daal": {
+     "n": 12,
+     "correct": 11,
+     "recall": 0.9167,
+     "precision": 1.0,
+     "mean_prob_on_true_letter": 0.82,
+     "mean_conf_when_correct": 0.8694,
+     "mean_conf_when_wrong": 0.4955,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Zay": 1
+     }
+    },
+    "Dal": {
+     "n": 11,
+     "correct": 11,
+     "recall": 1.0,
+     "precision": 1.0,
+     "mean_prob_on_true_letter": 0.8526,
+     "mean_conf_when_correct": 0.8526,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Pay": {
+     "n": 12,
+     "correct": 12,
+     "recall": 1.0,
+     "precision": 0.9231,
+     "mean_prob_on_true_letter": 0.9339,
+     "mean_conf_when_correct": 0.9339,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Ray": {
+     "n": 13,
+     "correct": 13,
+     "recall": 1.0,
+     "precision": 0.9286,
+     "mean_prob_on_true_letter": 0.8878,
+     "mean_conf_when_correct": 0.8878,
+     "mean_conf_when_wrong": null,
+     "correct_but_below_50pct": 1,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {}
+    },
+    "Seen": {
+     "n": 13,
+     "correct": 9,
+     "recall": 0.6923,
+     "precision": 0.75,
+     "mean_prob_on_true_letter": 0.539,
+     "mean_conf_when_correct": 0.641,
+     "mean_conf_when_wrong": 0.4751,
+     "correct_but_below_50pct": 3,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Taay": 4
+     }
+    },
+    "Taay": {
+     "n": 12,
+     "correct": 9,
+     "recall": 0.75,
+     "precision": 0.5,
+     "mean_prob_on_true_letter": 0.6423,
+     "mean_conf_when_correct": 0.7451,
+     "mean_conf_when_wrong": 0.3734,
+     "correct_but_below_50pct": 1,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Ray": 1,
+      "Seen": 2
+     }
+    },
+    "Zay": {
+     "n": 13,
+     "correct": 10,
+     "recall": 0.7692,
+     "precision": 0.8333,
+     "mean_prob_on_true_letter": 0.6764,
+     "mean_conf_when_correct": 0.8317,
+     "mean_conf_when_wrong": 0.5378,
+     "correct_but_below_50pct": 0,
+     "wrong_with_conf_80pct_plus": 0,
+     "wrong_as": {
+      "Chay": 2,
+      "Seen": 1
+     }
+    }
+   }
+  }
+ }
+}

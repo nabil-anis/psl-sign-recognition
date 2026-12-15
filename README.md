@@ -41,6 +41,7 @@ Import the repository in Vercel and choose the **Other** framework preset. Leave
 | `tools/smoke_camera.mjs` | Live-camera smoke test with Chromium's fake camera |
 | `tools/test_site.mjs` | Automated site checks 1–14 (models, mapping, camera start/stop, stale results, orientation, layout, leaks) with a simulated camera |
 | `tools/keras_vs_browser.py` | Per-image Keras vs browser table, `validation/keras_vs_browser.csv` |
+| `tools/confidence_analysis.py` | Per-letter confidence and calibration on the test set, `validation/confidence_analysis.json`; explained in `validation/CONFIDENCE.md` |
 
 ## Re-converting
 
@@ -65,6 +66,7 @@ node tools/validate_browser.mjs            # website pipeline on the 124 bundled
 python tools/keras_reference.py            # same through Python TensorFlow (pip install tensorflow tf_keras pillow)
 python tools/analyze.py                    # writes validation/summary.md
 python tools/keras_vs_browser.py           # per-image Keras vs browser table
+python tools/confidence_analysis.py        # per-letter confidence / calibration (see validation/CONFIDENCE.md)
 node tools/test_site.mjs video.y4m         # site checks with a simulated camera
 ```
 

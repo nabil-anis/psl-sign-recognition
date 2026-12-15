@@ -722,3 +722,11 @@ body::after {
 .specimen .caption { color: var(--ink); }
 .specimen .caption small { color: var(--muted); opacity: 1; }
 .specimen .caption b { color: var(--clay); }
+
+/* ---------------- live camera: smooth, light ----------------
+   Bars glide between updates at the camera's own pace; the frosted blur is switched off
+   on the demo while the camera runs so the GPU is free for the two models. */
+.demo.cam .bar .t i { transition: width .32s linear; }
+.demo.cam .model .top .conf { font-variant-numeric: tabular-nums; }
+.demo.cam .bar .v { font-variant-numeric: tabular-nums; }
+.demo.cam .panel, .demo.cam .truth { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 255, 255, .9); }
