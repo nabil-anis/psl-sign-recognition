@@ -1,7 +1,11 @@
 /* PSL site — interaction and motion. Plain JS, no framework. */
 (() => {
+  // The offline cache is filled only after the models are ready (or after 15 s), so it never
+  // competes with the first model download for bandwidth.
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    let done = false;
+    window.__swRegister = () => { if (done) return; done = true; setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 1500); };
+    addEventListener('load', () => setTimeout(window.__swRegister, 15000));
   }
   const D = window.PSL;
   const C = D.classes;
@@ -144,14 +148,37 @@
     setStatus('Loading both models (11.6 MB)…', true);
     loading = (async () => {
       await new Promise((r) => (window.tf ? r() : addEventListener('load', r, { once: true })));
-      await tf.ready();
-      const [tm, mn] = await Promise.all([tf.loadLayersModel('models/tm/model.json'), tf.loadLayersModel('models/mobilenetv2/model.json')]);
-      // warm up with the real preprocessing paths so shader compilation isn't counted as latency
+      await tf.ready(); performance.mark('psl:tf-ready');
+      const frac = { tm: 0, mn: 0 }, W = { tm: 2.3, mn: 9.3 };   // MB, for a combined percentage
+      const prog = (k) => (f) => { frac[k] = f; setStatus(`Loading both models… ${Math.round(100 * (frac.tm * W.tm + frac.mn * W.mn) / (W.tm + W.mn))}%`, true); };
+      const [tm, mn] = await Promise.all([
+        tf.loadLayersModel('models/tm/model.json', { onProgress: prog('tm') }),
+        tf.loadLayersModel('models/mobilenetv2/model.json', { onProgress: prog('mn') })]);
+      // Warm up once with the real preprocessing paths, so shader compilation is not counted
+      // as latency. On WebGL the shaders of both models are first compiled in parallel
+      // (compile-only pass), then one real pass runs. Warm-up output is thrown away.
+      performance.mark('psl:models-downloaded');
+      setStatus('Preparing the models on your device…', true);
       const dummy = new ImageData(300, 400);
-      for (let r = 0; r < 2; r++) {
-        tf.tidy(() => { tm.predict(PSLPre.forTeachableMachine(dummy)).dataSync(); mn.predict(PSLPre.forMobileNetV2(dummy)).dataSync(); });
+      const xt = PSLPre.forTeachableMachine(dummy), xm = PSLPre.forMobileNetV2(dummy);
+      await Promise.all([xt.data(), xm.data()]);
+      const be = tf.backend();
+      if (tf.getBackend() === 'webgl' && typeof be.checkCompileCompletionAsync === 'function') {
+        try {
+          tf.env().set('ENGINE_COMPILE_ONLY', true);
+          const outs = [tm.predict(xt), mn.predict(xm)];
+          tf.env().set('ENGINE_COMPILE_ONLY', false);
+          performance.mark('psl:compile-queued');
+          await be.checkCompileCompletionAsync();
+          be.getUniformLocations(); performance.mark('psl:compiled');
+          tf.dispose(outs);
+        } catch (e) { tf.env().set('ENGINE_COMPILE_ONLY', false); console.warn('parallel shader compile unavailable', e); }
       }
+      const yt = tm.predict(xt); await yt.data(); performance.mark('psl:tm-first');
+      const ym = mn.predict(xm); await ym.data(); performance.mark('psl:mn-first');
+      tf.dispose([xt, xm, yt, ym]); performance.mark('psl:models-ready');
       models = { tm, mn };
+      if (window.__swRegister) window.__swRegister();   // offline cache starts only once the models are in
       setStatus(`Models ready · running on ${tf.getBackend() === 'webgl' ? 'your GPU (WebGL)' : tf.getBackend()}`, false);
       return models;
     })().catch((e) => { console.error(e); setStatus('Could not load the models. Serve this folder over http (see serve.ps1).', false); throw e; });
@@ -273,6 +300,9 @@
     loadModels().then(() => { if (!current && mode === 'samples') $('button', thumbs)?.click(); }).catch(() => {});
   }, { rootMargin: '400px 0px' });
   ready.then(() => { drawThumbs(false); demoIO.observe($('#demo')); });
+  // Start downloading and preparing the models right after the page appears, so they are
+  // usually ready before anyone reaches the demo.
+  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => loadModels().catch(() => {}), { timeout: 1200 });
 
   // settings drawer (slides in from the right, so the picture and both cards fit one screen)
   // Easter egg: tapping the logo tells the project's story.
@@ -302,6 +332,23 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
 
   // source tabs
   segmented($('#srcTabs'), (b) => setMode(b.dataset.src, true));
+  // Hand finder (22 MB, only for the camera): fetch it as soon as someone heads for the
+  // Camera tab, and on laptops/desktops once the models are ready, so the camera starts fast.
+  // After loading, one detection on a blank frame prepares MediaPipe's GPU programs too.
+  let handWarm = null;
+  const prefetchHand = () => {
+    if (handState === 'failed' || handWarm) return handWarm;
+    handWarm = PSLHand.load('VIDEO').then(async () => {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+      c.getContext('2d').fillRect(0, 0, 640, 480);
+      await PSLHand.detect(c, performance.now());
+    }).catch(() => { handWarm = null; });
+    return handWarm;
+  };
+  const camTab = $('#srcTabs [data-src=camera]');
+  ['pointerenter', 'focus', 'pointerdown', 'touchstart'].forEach((ev) => camTab.addEventListener(ev, prefetchHand, { once: true, passive: true }));
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if (matchMedia('(pointer: fine)').matches && !saveData) loadModels().then(() => setTimeout(prefetchHand, 1500)).catch(() => {});
   function setMode(m, byUser) {
     mode = m;
     setBtn.hidden = m === 'samples';
@@ -597,7 +644,7 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
     const commit = {};
     for (const [k, s] of [['mn', sm], ['tm', st]]) { commit[k] = s.shown !== -1 && s.shown !== prevShown[k] ? s.shown : -1; prevShown[k] = s.shown; }
     scoreFrame(idxOf($('#camTarget').value), { mn: argmax(r.mn.p), tm: argmax(r.tm.p) }, commit);
-    renderLive('mn', sm, r.mn.ms); renderLive('tm', st, r.tm.ms);
+    renderLive('mn', sm, r.mn.ms); renderLive('tm', st, r.tm.ms); if (!performance.getEntriesByName('cam:first').length) performance.mark('cam:first');
     lastFrame.r = r; lastFrame.sm = sm; lastFrame.st = st;
 
     const anyShown = sm.shown !== -1 || st.shown !== -1;
@@ -733,6 +780,9 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       truth.innerHTML = '<span>This browser cannot use a camera here (it needs https or localhost). Try Upload instead.</span>'; return;
     }
+    performance.mark('cam:start');
+    loadModels().catch(() => {});
+    if (opt.frame.value === 'hand' && handState !== 'failed') prefetchHand();   // in parallel with the camera prompt
     let stream;
     try {
       stream = await openCamera();
@@ -748,16 +798,16 @@ const drawer = $('#drawer'), scrim = $('#scrim'), setBtn = $('#setBtn');
       return;
     }
     if (gen !== camGen || mode !== 'camera') { stream.getTracks().forEach((t) => t.stop()); return; }
-    camStream = stream;
+    camStream = stream; performance.mark('cam:stream');
     video.srcObject = stream; video.hidden = false; overlay.hidden = false;
     try { await video.play(); } catch (e) { /* autoplay with muted video normally succeeds */ }
     guide.hidden = false; setGuide('search', 0, 'Loading the models…');
-    await loadModels();
+    await loadModels(); performance.mark('cam:models');
     if (opt.frame.value === 'hand' && handState !== 'failed') {
       setGuide('search', 0, 'Loading the hand finder…');
       try { await PSLHand.load('VIDEO'); } catch (e) { console.error(e); handState = 'failed'; setStatus('Hand finder unavailable; using the whole camera view.', false); }
     }
-    lastDet = null; stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 }; resetOrient(); lastVideoTime = -1;
+    performance.mark('cam:hand'); lastDet = null; stab.mn.reset(); stab.tm.reset(); dlog.length = 0; prevRaw = { mn: -1, tm: -1 }; resetOrient(); lastVideoTime = -1;
     setCardSource('Live camera');
     listCameras();
     setTMNote();
